@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace Koh\SemanticDelivery\Domain\Model\Digest;
 
 /**
- * What happened to one language of a digest run.
+ * What happened to one campaign of a digest run: the general digest of a
+ * language ($topicKey '') or one topic edition of it.
  */
 final readonly class DigestOutcome
 {
@@ -22,5 +23,6 @@ final readonly class DigestOutcome
         public string $subject = '',
         public ?int $campaignId = null,
         public ?RenderedDigest $rendered = null,
+        public string $topicKey = '',
     ) {}
 }

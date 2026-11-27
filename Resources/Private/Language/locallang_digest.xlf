@@ -32,6 +32,18 @@
             <trans-unit id="privacy">
                 <source>Privacy policy</source>
             </trans-unit>
+            <trans-unit id="topicSubject">
+                <source>{topic}, week {week}: {title}</source>
+            </trans-unit>
+            <trans-unit id="topicKicker">
+                <source>{topic} · Week {week} · {year}</source>
+            </trans-unit>
+            <trans-unit id="topicIntro">
+                <source>Here is what was published on {topic} in the last {days} days.</source>
+            </trans-unit>
+            <trans-unit id="topicReason">
+                <source>You are receiving this email because you subscribed to the weekly {topic} digest from {site}.</source>
+            </trans-unit>
         </body>
     </file>
 </xliff>

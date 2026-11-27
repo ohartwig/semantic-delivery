@@ -11,7 +11,7 @@ Schema.org enrichment and multi-channel content transformation for TYPO3. Delive
 - **Schema.org JSON-LD** — Automatic structured data enrichment for TYPO3 content
 - **Multi-Channel Transformation** — Optimized output for Website, AI Agent, Voice, and Social Media
 - **Platform Distributors** — Distributor classes for LinkedIn, X/Twitter, Instagram, Facebook, Bluesky, Medium and Dev.to (native APIs) and for Ayrshare, Buffer, webhooks and n8n; they post only when the caller passes the credentials (see [Distribution](#distribution))
-- **Newsletter Digest** — Weekly digest of the published posts as draft campaigns in Listmonk, per language (see [Newsletter Digest](#newsletter-digest))
+- **Newsletter Digest** — Weekly digest of the published posts as draft campaigns in Listmonk, per language and optionally per topic (see [Newsletter Digest](#newsletter-digest))
 - **Podcast Episode Detection** — Automatic new-episode monitoring with multi-platform job creation
 - **Channel Detection** — Middleware-based automatic detection of requesting channel
 - **OAuth Token Management** — Encrypted per-platform token storage with refresh support
@@ -264,7 +264,7 @@ Tokens are encrypted at rest using AES-256-CBC with the TYPO3 encryption key.
 
 ## Newsletter Digest
 
-`semantic-delivery:newsletter-digest` creates the weekly digest of a site as **draft** campaigns in [Listmonk](https://listmonk.app), one per site language that has a list. It never schedules, tests or sends a campaign; that stays a person's decision in Listmonk.
+`semantic-delivery:newsletter-digest` creates the weekly digest of a site as **draft** campaigns in [Listmonk](https://listmonk.app), one per site language that has a list, plus one per [topic](#topic-editions) and language where topics are configured. It never schedules, tests or sends a campaign; that stays a person's decision in Listmonk.
 
 ```bash
 # What would be created, without any API call (-v also prints the plain-text part)
@@ -277,7 +277,7 @@ vendor/bin/typo3 semantic-delivery:newsletter-digest --site=main
 vendor/bin/typo3 semantic-delivery:newsletter-digest --site=main --force
 ```
 
-Exit code 0 when the drafts were created or there was nothing to do (digest disabled, another weekday, nothing published, a campaign of that name exists already); 1 on incomplete configuration, a missing token and every API error.
+Exit code 0 when the drafts were created or there was nothing to do (digest disabled, another weekday, nothing published, a campaign of that name exists already); 1 on incomplete configuration, a malformed topic, a missing token and every API error.
 
 ### What goes in
 
@@ -298,6 +298,43 @@ The run looks the name up first and skips a campaign that exists in any status, 
 
 The copy comes from `Resources/Private/Language/locallang_digest.xlf` (English, German) and can be overridden through `locallangXMLOverride`.
 
+### Topic editions
+
+Next to the general digest a site can send editions by topic: each topic has its own Listmonk list per language and gets its own draft, with only the pages of the window that carry at least one of the topic's categories. Without `topics` nothing changes.
+
+```yaml
+# config/sites/<site>/settings.yaml
+semanticDelivery:
+  digest:
+    lists: '0:1, 1:2'
+    topics:
+      - 'ai | 12, 13 | 0:5:Künstliche Intelligenz | 1:6:Artificial intelligence'
+      - 'commerce | 7 | 0:8:E-Commerce | 1:9:E-commerce'
+```
+
+One entry per topic, its parts separated by `|`:
+
+1. the key: lower-case letters, digits and single hyphens (`ai`, `e-commerce`); it becomes part of the campaign name, so changing it later breaks the "exists already" check for the running week
+2. the `sys_category` uids, comma-separated; exactly these, child categories are not included
+3. one part per language, `<languageId>:<listId>:<label>`; the label is everything after the second colon and names the topic in the mail
+
+| Field | Value in a topic edition |
+|---|---|
+| Name | `digest-<ISO year>-kw<week>-<topic key>-<language>`, e.g. `digest-2026-kw48-ai-de` |
+| Subject | `<label>, Woche 48: <first title>` / `<label>, week 48: <first title>`, or the `topicSubject` setting |
+| Links | `utm_campaign=digest-<year>-kw<week>-<topic key>` |
+| Tags | `digest`, `digest-<topic key>` |
+| Copy | the kicker, the intro and the reason line name the topic (`topicKicker`, `topicIntro`, `topicReason` in the language file) |
+
+How it behaves:
+
+- The categories are those of the default-language page (`pages.categories`). A translation is listed in the topics of the page it translates; category relations of its own are ignored.
+- `parentPageIds` and `maxItems` apply to every edition; the limit counts the pages of the topic.
+- A topic with nothing in the window gets no campaign, a language the topic names no list for gets none either. A language may have topic editions without a general list, and a site may configure topics only.
+- A page with categories of two topics appears in both editions, and in the general digest as before.
+- A malformed entry is never skipped silently: a real run stops with exit code 1 and names the entry before it creates anything, a dry run prints it as a warning and goes on with the others. A topic that names a language the site does not have is reported as a warning.
+- A custom template gets the label as `{topic}` (also `{issue.topic}`); it is empty in the general digest.
+
 ### Settings
 
 All below `semanticDelivery.digest`, off by default:
@@ -311,6 +348,8 @@ All below `semanticDelivery.digest`, off by default:
 | `parentPageIds` | `''` | Comma-separated page uids; only pages below them. Empty = the whole site |
 | `lists` | `''` | Listmonk list per site language: `"<languageId>:<listId>, ..."`, e.g. `"0:1, 1:2"` |
 | `subject` | `''` | Subject pattern of the default language; `subjectEn` etc. for others. Placeholders `{week}`, `{week2}`, `{year}`, `{title}`, `{count}` |
+| `topics` | `[]` | List of strings, one per topic: `"<key> \| <categoryUid>, ... \| <languageId>:<listId>:<label> \| ..."` (see [Topic editions](#topic-editions)) |
+| `topicSubject` | `''` | Subject pattern of topic editions in the default language; `topicSubjectEn` etc. for others. The placeholders of `subject`, plus `{topic}` |
 | `senderIdentity` | `''` | Name and postal address in the footer (required) |
 | `imprintPageUid` | `0` | Imprint page, linked in the footer (required) |
 | `privacyPageUid` | `0` | Privacy policy page, linked in the footer (required) |

@@ -8,6 +8,8 @@ namespace Koh\SemanticDelivery\Domain\Model\Digest;
  * The fixed copy of a digest in one language.
  *
  * $subject and $intro are patterns: see DigestComposer for the placeholders.
+ * The topic* strings replace their namesakes in a topic edition and may use
+ * {topic} in addition.
  */
 final readonly class DigestLabels
 {
@@ -22,5 +24,9 @@ final readonly class DigestLabels
         public string $viewInBrowser,
         public string $imprint,
         public string $privacy,
+        public string $topicSubject = '',
+        public string $topicKicker = '',
+        public string $topicIntro = '',
+        public string $topicReason = '',
     ) {}
 }

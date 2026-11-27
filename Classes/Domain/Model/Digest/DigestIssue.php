@@ -7,6 +7,9 @@ namespace Koh\SemanticDelivery\Domain\Model\Digest;
 /**
  * A digest ready to render: every string is final, campaign parameters are
  * on every link and template syntax is escaped.
+ *
+ * $topic is the name of the topic in the language of the edition, '' in the
+ * general digest.
  */
 final readonly class DigestIssue
 {
@@ -21,5 +24,6 @@ final readonly class DigestIssue
         public string $kicker,
         public string $intro,
         public string $reason,
+        public string $topic = '',
     ) {}
 }

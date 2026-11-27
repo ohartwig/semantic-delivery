@@ -42,6 +42,22 @@
                 <source>Privacy policy</source>
                 <target>Datenschutz</target>
             </trans-unit>
+            <trans-unit id="topicSubject">
+                <source>{topic}, week {week}: {title}</source>
+                <target>{topic}, Woche {week}: {title}</target>
+            </trans-unit>
+            <trans-unit id="topicKicker">
+                <source>{topic} · Week {week} · {year}</source>
+                <target>{topic} · Woche {week} · {year}</target>
+            </trans-unit>
+            <trans-unit id="topicIntro">
+                <source>Here is what was published on {topic} in the last {days} days.</source>
+                <target>Das ist in den letzten {days} Tagen zum Thema {topic} erschienen.</target>
+            </trans-unit>
+            <trans-unit id="topicReason">
+                <source>You are receiving this email because you subscribed to the weekly {topic} digest from {site}.</source>
+                <target>Du bekommst diese E-Mail, weil du den Wochenrückblick zum Thema {topic} von {site} abonniert hast.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

@@ -36,7 +36,8 @@ final class DigestConfigurationTest extends TestCase
         $defaults = [];
         $walk = static function (array $tree, string $prefix) use (&$walk, &$defaults): void {
             foreach ($tree as $key => $value) {
-                \is_array($value) ? $walk($value, $prefix . $key . '.') : $defaults[] = $prefix . $key;
+                // A list is the value of a stringlist setting, not a subtree.
+                \is_array($value) && !array_is_list($value) ? $walk($value, $prefix . $key . '.') : $defaults[] = $prefix . $key;
             }
         };
         $walk(Yaml::parseFile($directory . '/settings.yaml')['semanticDelivery']['digest'], 'semanticDelivery.digest.');
@@ -175,6 +176,129 @@ final class DigestConfigurationTest extends TestCase
 
         self::assertSame([2 => 5], $configuration->listIds);
         self::assertSame([3], $configuration->parentPageIds);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function complete(): array
+    {
+        return [
+            'enabled' => true,
+            'senderIdentity' => 'Example, Street 1, City',
+            'imprintPageUid' => 48,
+            'privacyPageUid' => 49,
+            'listmonk' => ['baseUrl' => 'http://listmonk.svc:9000', 'apiUser' => 'digest', 'templateId' => 100],
+        ];
+    }
+
+    #[Test]
+    public function withoutTopicsNothingChanges(): void
+    {
+        $configuration = DigestConfiguration::fromSettings(self::complete() + ['lists' => '0:1', 'topics' => []]);
+
+        self::assertSame([], $configuration->topics);
+        self::assertSame([], $configuration->topicProblems);
+        self::assertSame([], $configuration->problems());
+        self::assertFalse($configuration->hasTopicFor(0));
+    }
+
+    #[Test]
+    public function topicsAreParsed(): void
+    {
+        $configuration = DigestConfiguration::fromSettings(self::complete() + [
+            'lists' => '0:1',
+            'topics' => [
+                'ai | 12, 13,12 | 0:5:Künstliche Intelligenz | 1 : 6 : AI: agents, models',
+                '   ',
+                'e-commerce|7|1:9:Commerce',
+            ],
+            'topicSubject' => '{topic}: {title}',
+            'topicSubjectEn' => '{topic} — {title}',
+        ]);
+
+        self::assertSame([], $configuration->problems());
+        self::assertCount(2, $configuration->topics);
+        [$ai, $commerce] = $configuration->topics;
+        self::assertSame('ai', $ai->key);
+        self::assertSame([12, 13], $ai->categoryUids);
+        self::assertSame([0 => 5, 1 => 6], $ai->listIds);
+        self::assertSame('Künstliche Intelligenz', $ai->labelFor(0));
+        self::assertSame('AI: agents, models', $ai->labelFor(1), 'a label may contain colons and commas');
+        self::assertSame('e-commerce', $commerce->key);
+        self::assertSame(0, $commerce->listIdFor(0));
+        self::assertSame(9, $commerce->listIdFor(1));
+        self::assertTrue($configuration->hasTopicFor(1));
+        self::assertFalse($configuration->hasTopicFor(2));
+        self::assertSame('{topic}: {title}', $configuration->topicSubjectPatternFor('de', true));
+        self::assertSame('{topic} — {title}', $configuration->topicSubjectPatternFor('en', false));
+        self::assertSame('', $configuration->topicSubjectPatternFor('fr', false));
+        self::assertSame('', $configuration->subjectPatternFor('de', true), 'the topic pattern is not the general one');
+    }
+
+    #[Test]
+    public function topicsMayArriveAsOneStringWithALinePerTopic(): void
+    {
+        $configuration = DigestConfiguration::fromSettings(['topics' => "ai | 12 | 0:5:KI\r\n\nops | 3 | 0:6:Betrieb\n"]);
+
+        self::assertSame(['ai', 'ops'], array_map(static fn($topic): string => $topic->key, $configuration->topics));
+        self::assertSame([], $configuration->topicProblems);
+    }
+
+    /**
+     * @return array<string, array{mixed, string}>
+     */
+    public static function malformedTopics(): array
+    {
+        return [
+            'too few segments' => ['ai | 12', 'needs a key, categories and at least one language'],
+            'upper-case key' => ['AI | 12 | 0:5:KI', 'has a key that is not'],
+            'key with a space' => ['a i | 12 | 0:5:KI', 'has a key that is not'],
+            'key ending in a hyphen' => ['ai- | 12 | 0:5:KI', 'has a key that is not'],
+            'empty key' => [' | 12 | 0:5:KI', 'has a key that is not'],
+            'no category' => ['ai |  | 0:5:KI', 'has a category that is not a positive uid'],
+            'category zero' => ['ai | 12, 0 | 0:5:KI', 'has a category that is not a positive uid'],
+            'category name' => ['ai | news | 0:5:KI', 'has a category that is not a positive uid'],
+            'no label' => ['ai | 12 | 0:5', 'has a language that is not'],
+            'blank label' => ['ai | 12 | 0:5: ', 'has a language that is not'],
+            'list zero' => ['ai | 12 | 0:0:KI', 'has a language that is not'],
+            'language twice' => ['ai | 12 | 0:5:KI | 0:6:AI', 'names language 0 twice'],
+            'one good, one bad language' => ['ai | 12 | 0:5:KI | en:6:AI', 'has a language that is not'],
+            'not a string' => [['ai', 12], 'is not a string'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('malformedTopics')]
+    public function aMalformedTopicIsReportedAndLeftOutWhole(mixed $entry, string $expected): void
+    {
+        $configuration = DigestConfiguration::fromSettings(self::complete() + ['lists' => '0:1', 'topics' => ['ops | 3 | 0:6:Betrieb', $entry]]);
+
+        self::assertSame(['ops'], array_map(static fn($topic): string => $topic->key, $configuration->topics));
+        self::assertCount(1, $configuration->topicProblems);
+        self::assertStringStartsWith('semanticDelivery.digest.topics entry 2', $configuration->topicProblems[0]);
+        self::assertStringContainsString($expected, $configuration->topicProblems[0]);
+        self::assertSame($configuration->topicProblems, $configuration->problems(), 'a real run stops on it');
+    }
+
+    #[Test]
+    public function aRepeatedTopicKeyIsReported(): void
+    {
+        $configuration = DigestConfiguration::fromSettings(['topics' => ['ai | 12 | 0:5:KI', 'ai | 13 | 0:6:Mehr KI']]);
+
+        self::assertCount(1, $configuration->topics);
+        self::assertSame([12], $configuration->topics[0]->categoryUids);
+        self::assertStringContainsString('repeats the key "ai"', $configuration->topicProblems[0]);
+    }
+
+    #[Test]
+    public function topicsAloneAreAConfigurationButNothingAtAllIsNot(): void
+    {
+        $lists = 'semanticDelivery.digest.lists names no list (expected "<languageId>:<listId>, ...")';
+
+        self::assertSame([], DigestConfiguration::fromSettings(self::complete() + ['topics' => ['ai | 12 | 0:5:KI']])->problems());
+        self::assertContains($lists, DigestConfiguration::fromSettings(self::complete())->problems());
+        self::assertContains($lists, DigestConfiguration::fromSettings(self::complete() + ['topics' => ['broken']])->problems());
     }
 
     #[Test]
