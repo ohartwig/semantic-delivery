@@ -25,8 +25,7 @@
         "typo3/cms-frontend": "^14.0"
     },
     "require-dev": {
-        "koh/dev-typo3": "^1.0",
-        "moselwal/secret-resolver": "^0.9 || ^0.10"
+        "koh/dev-typo3": "^1.0"
     },
     "suggest": {
         "koh/content-intelligence": "Required for AI-powered social media content transformation",

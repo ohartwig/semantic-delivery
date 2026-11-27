@@ -40,6 +40,12 @@ services:
   Koh\SemanticDelivery\Domain\Contract\DigestRendererInterface:
     alias: Koh\SemanticDelivery\Infrastructure\Digest\FluidDigestRenderer
 
+  # moselwal/secret-resolver is suggested, not required (it needs a newer PHP
+  # than this package): an optional reference, null when it is not installed.
+  Koh\SemanticDelivery\Infrastructure\Listmonk\ListmonkApiTokenResolver:
+    arguments:
+      $secretResolver: '@?Moselwal\SecretResolver\Application\Service\SecretResolverService'
+
   Koh\SemanticDelivery\Presentation\Controller\DistributionController:
     public: true
 
