@@ -3,6 +3,31 @@
 This package continues `moselwal/semantic-delivery` (last release 3.1.9) as
 `koh/semantic-delivery` with a fresh history. Releases from 3.2.0 on are listed here.
 
+## [3.3.0](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/compare/v3.2.7...v3.3.0) (2026-11-27)
+
+### :sparkles: Features
+
+* **digest:** create the weekly newsletter digest as Listmonk drafts ([1224758](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/commit/1224758ccee6f7c4dff57bbfac4aabc82998778c))
+
+### :bug: Fixes
+
+* **digest:** reference the secret resolver without requiring it ([546e9af](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/commit/546e9afafa2c61dd177a6d4e36090c2321eacf6d))
+
+### :white_check_mark: Tests
+
+* **digest:** pin teaser cutting and Listmonk client edge cases ([7b3e832](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/commit/7b3e832231ebb2769e7603b321677e72024360cb))
+* **digest:** cover the setting ranges and subject keys ([26f284e](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/commit/26f284efa518e40f633980380d4dee323490a526))
+
+### :repeat: Chores
+
+* **deps:** update lefthook hook images ([9d3eb49](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/commit/9d3eb49708582e7de6cb68414a4b0ba4fc88871e))
+* **repo-templates:** sync ([e20f893](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/commit/e20f8936ea5d2b6c3d813f0d18082fc27a04a34f))
+* **deps:** update dependency registry.ole-hartwig.eu/devops/images/franken-php/ci to v3.2.246-8.5 ([56f9722](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/commit/56f9722c633d2353a4a1f3f3c1ab86af87949a46))
+* **repo-templates:** sync ([5773182](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/commit/57731826932da9f2fcef58a4293797d761cc5956))
+* **deps:** update dependency registry.ole-hartwig.eu/devops/images/franken-php/ci to v3.2.173-8.5 ([d18bb97](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/commit/d18bb9701e89ac53b6156843c0bed5f6e537674c))
+* **deps:** update dependency registry.ole-hartwig.eu/devops/images/franken-php/ci to v3.2.172-8.5 ([05a8fa7](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/commit/05a8fa70322f6380995836c441dad61dca59d491))
+* **deps:** update dependency registry.ole-hartwig.eu/devops/images/franken-php/ci to v3.2.171-8.5 ([bb78e32](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/commit/bb78e3201b56e42b44258d13005d7b720c433f0a))
+
 ## [3.2.7](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/compare/v3.2.6...v3.2.7) (2026-11-08)
 
 ### :bug: Fixes
