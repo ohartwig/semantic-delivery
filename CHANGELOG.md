@@ -3,6 +3,12 @@
 This package continues `moselwal/semantic-delivery` (last release 3.1.9) as
 `koh/semantic-delivery` with a fresh history. Releases from 3.2.0 on are listed here.
 
+## [3.4.0](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/compare/v3.3.0...v3.4.0) (2026-11-27)
+
+### :sparkles: Features
+
+* **digest:** add topic editions to the newsletter digest ([b0b2e3d](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/commit/b0b2e3df3f6fb4ea5d24f7f0fb913bcdd3a92d69))
+
 ## [3.3.0](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/compare/v3.2.7...v3.3.0) (2026-11-27)
 
 ### :sparkles: Features
