@@ -28,7 +28,8 @@
         "koh/dev-typo3": "^1.0"
     },
     "suggest": {
-        "koh/content-intelligence": "Required for AI-powered social media content transformation"
+        "koh/content-intelligence": "Required for AI-powered social media content transformation",
+        "moselwal/secret-resolver": "Resolves the Listmonk API token of the newsletter digest (secret listmonk_api_token) from the secret broker, *_FILE variables or /run/secrets; without it the digest reads LISTMONK_API_TOKEN"
     },
     "repositories": [
         {

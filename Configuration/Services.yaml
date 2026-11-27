@@ -34,6 +34,18 @@ services:
   Koh\SemanticDelivery\Domain\Repository\DistributionJobRepositoryInterface:
     alias: Koh\SemanticDelivery\Infrastructure\Persistence\DistributionJobRepository
 
+  Koh\SemanticDelivery\Domain\Repository\DigestItemRepositoryInterface:
+    alias: Koh\SemanticDelivery\Infrastructure\Digest\PublishedPagesDigestRepository
+
+  Koh\SemanticDelivery\Domain\Contract\DigestRendererInterface:
+    alias: Koh\SemanticDelivery\Infrastructure\Digest\FluidDigestRenderer
+
+  # moselwal/secret-resolver is suggested, not required (it needs a newer PHP
+  # than this package): an optional reference, null when it is not installed.
+  Koh\SemanticDelivery\Infrastructure\Listmonk\ListmonkApiTokenResolver:
+    arguments:
+      $secretResolver: '@?Moselwal\SecretResolver\Application\Service\SecretResolverService'
+
   Koh\SemanticDelivery\Presentation\Controller\DistributionController:
     public: true
 
@@ -49,6 +61,12 @@ services:
       - name: 'console.command'
         command: 'semantic-delivery:detect-episodes'
         description: 'Detect new podcast episodes and create distribution jobs'
+
+  Koh\SemanticDelivery\Infrastructure\Command\NewsletterDigestCommand:
+    tags:
+      - name: 'console.command'
+        command: 'semantic-delivery:newsletter-digest'
+        description: 'Create the weekly newsletter digest of a site as draft campaigns in Listmonk'
 
   cache.semantic_delivery:
     class: TYPO3\CMS\Core\Cache\Frontend\FrontendInterface

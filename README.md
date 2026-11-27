@@ -11,6 +11,7 @@ Schema.org enrichment and multi-channel content transformation for TYPO3. Delive
 - **Schema.org JSON-LD** — Automatic structured data enrichment for TYPO3 content
 - **Multi-Channel Transformation** — Optimized output for Website, AI Agent, Voice, and Social Media
 - **Platform Distributors** — Distributor classes for LinkedIn, X/Twitter, Instagram, Facebook, Bluesky, Medium and Dev.to (native APIs) and for Ayrshare, Buffer, webhooks and n8n; they post only when the caller passes the credentials (see [Distribution](#distribution))
+- **Newsletter Digest** — Weekly digest of the published posts as draft campaigns in Listmonk, per language (see [Newsletter Digest](#newsletter-digest))
 - **Podcast Episode Detection** — Automatic new-episode monitoring with multi-platform job creation
 - **Channel Detection** — Middleware-based automatic detection of requesting channel
 - **OAuth Token Management** — Encrypted per-platform token storage with refresh support
@@ -261,6 +262,65 @@ if ($oauthService->isTokenExpired('linkedin', 'example')) {
 
 Tokens are encrypted at rest using AES-256-CBC with the TYPO3 encryption key.
 
+## Newsletter Digest
+
+`semantic-delivery:newsletter-digest` creates the weekly digest of a site as **draft** campaigns in [Listmonk](https://listmonk.app), one per site language that has a list. It never schedules, tests or sends a campaign; that stays a person's decision in Listmonk.
+
+```bash
+# What would be created, without any API call (-v also prints the plain-text part)
+vendor/bin/typo3 semantic-delivery:newsletter-digest --site=main --dry-run -v
+
+# Create the drafts; on another weekday than the configured one it does nothing
+vendor/bin/typo3 semantic-delivery:newsletter-digest --site=main
+
+# Run on any weekday
+vendor/bin/typo3 semantic-delivery:newsletter-digest --site=main --force
+```
+
+Exit code 0 when the drafts were created or there was nothing to do (digest disabled, another weekday, nothing published, a campaign of that name exists already); 1 on incomplete configuration, a missing token and every API error.
+
+### What goes in
+
+The pages that koh/structured-content publishes in the llms.txt (visible, publicly reachable, standard doktypes, not hidden from the menu), restricted to posts: leaf pages, no shortcuts, not the root page. A page counts in the window when the date the site shows for it — `lastUpdated`, else `crdate`, never earlier than `starttime` — falls into the last `lookbackDays` days before the run. Another language lists only pages translated into it. A language with nothing published gets no campaign.
+
+### The campaign
+
+| Field | Value |
+|---|---|
+| Name | `digest-<ISO year>-kw<ISO week, two digits>-<language>`, e.g. `digest-2026-kw48-de` |
+| Subject | `Woche 48: <first title>` / `Week 48: <first title>`, or the `subject` setting |
+| Body | HTML from `Resources/Private/Templates/Digest/Email.html` (a complete document), plus a plain-text part |
+| Links | every link to the site carries `utm_source=newsletter&utm_medium=email&utm_campaign=digest-<year>-kw<week>` |
+| Footer | reason for receiving it, `{{ UnsubscribeURL }}`, `{{ MessageURL }}`, sender, imprint and privacy policy |
+| Tags | `digest` |
+
+The run looks the name up first and skips a campaign that exists in any status, so running the same week twice creates nothing new. Content is escaped for Listmonk's template engine (`{{` is printed literally), and no tracking tags are used. The configured Listmonk template should contain nothing but `{{ template "content" . }}`.
+
+The copy comes from `Resources/Private/Language/locallang_digest.xlf` (English, German) and can be overridden through `locallangXMLOverride`.
+
+### Settings
+
+All below `semanticDelivery.digest`, off by default:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `enabled` | `false` | The command creates nothing for the site unless this is on |
+| `weekday` | `5` | ISO weekday the digest runs on (1 = Monday) |
+| `lookbackDays` | `7` | Length of the window ending at the run |
+| `maxItems` | `10` | Items per campaign, newest first |
+| `parentPageIds` | `''` | Comma-separated page uids; only pages below them. Empty = the whole site |
+| `lists` | `''` | Listmonk list per site language: `"<languageId>:<listId>, ..."`, e.g. `"0:1, 1:2"` |
+| `subject` | `''` | Subject pattern of the default language; `subjectEn` etc. for others. Placeholders `{week}`, `{week2}`, `{year}`, `{title}`, `{count}` |
+| `senderIdentity` | `''` | Name and postal address in the footer (required) |
+| `imprintPageUid` | `0` | Imprint page, linked in the footer (required) |
+| `privacyPageUid` | `0` | Privacy policy page, linked in the footer (required) |
+| `templatePath` | `''` | Own Fluid template for the HTML part (`EXT:` path) |
+| `listmonk.baseUrl` | `''` | Listmonk URL, e.g. `http://listmonk.example.svc.cluster.local:9000` |
+| `listmonk.apiUser` | `''` | Listmonk API user; needs `campaigns:get` and `campaigns:manage` plus access to the lists, should not have `campaigns:send` |
+| `listmonk.templateId` | `0` | Listmonk campaign template id |
+
+The API token is not a setting. With `moselwal/secret-resolver` installed it is the secret `listmonk_api_token` (secret broker, `LISTMONK_API_TOKEN_FILE`, or `/run/secrets/listmonk_api_token`); without it, the environment variable `LISTMONK_API_TOKEN`. It is sent as `Authorization: token <apiUser>:<token>` and never logged.
+
 ## Configuration Reference
 
 ### Site Settings
@@ -287,7 +347,7 @@ vendor/bin/php-cs-fixer fix      # Code style (PER-CS3x0)
 | Package | Type | Purpose |
 |---------|------|---------|
 | `koh/content-intelligence` | Optional | Content quality analysis |
-| `moselwal/secret-resolver` | Suggested | `%secret()%` syntax for credentials |
+| `moselwal/secret-resolver` | Suggested | `%secret()%` syntax for credentials; resolves the Listmonk token of the newsletter digest |
 | `koh/dev` | Dev | Shared QA tooling |
 
 ## License

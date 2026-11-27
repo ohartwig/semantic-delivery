@@ -21,7 +21,12 @@ use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
  */
 final class ContainerWiringTest extends FunctionalTestCase
 {
-    protected array $testExtensionsToLoad = ['koh/semantic-delivery'];
+    /**
+     * koh/structured-content is a hard requirement (composer.json) and so
+     * installed wherever this extension is; the digest repository is built
+     * on its page tree service.
+     */
+    protected array $testExtensionsToLoad = ['koh/structured-content', 'koh/semantic-delivery'];
 
     #[Test]
     public function theInstanceComesUpWithThisExtensionInstalled(): void

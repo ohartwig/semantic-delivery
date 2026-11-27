@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
+    <file source-language="en" target-language="de" datatype="plaintext" original="EXT:semantic_delivery/Resources/Private/Language/locallang_digest.xlf" date="2026-11-27T00:00:00Z" product-name="semantic_delivery">
+        <body>
+            <trans-unit id="subject">
+                <source>Week {week}: {title}</source>
+                <target>Woche {week}: {title}</target>
+            </trans-unit>
+            <trans-unit id="kicker">
+                <source>Week {week} · {year}</source>
+                <target>Woche {week} · {year}</target>
+            </trans-unit>
+            <trans-unit id="headline">
+                <source>New this week.</source>
+                <target>Neu diese Woche.</target>
+            </trans-unit>
+            <trans-unit id="intro">
+                <source>Here is what was published in the last {days} days.</source>
+                <target>Das ist in den letzten {days} Tagen erschienen.</target>
+            </trans-unit>
+            <trans-unit id="readMore">
+                <source>Read on</source>
+                <target>Weiterlesen</target>
+            </trans-unit>
+            <trans-unit id="reason">
+                <source>You are receiving this email because you subscribed to the weekly digest from {site}.</source>
+                <target>Du bekommst diese E-Mail, weil du den Wochenrückblick von {site} abonniert hast.</target>
+            </trans-unit>
+            <trans-unit id="unsubscribe">
+                <source>Unsubscribe</source>
+                <target>Abmelden</target>
+            </trans-unit>
+            <trans-unit id="viewInBrowser">
+                <source>View in your browser</source>
+                <target>Im Browser ansehen</target>
+            </trans-unit>
+            <trans-unit id="imprint">
+                <source>Legal notice</source>
+                <target>Impressum</target>
+            </trans-unit>
+            <trans-unit id="privacy">
+                <source>Privacy policy</source>
+                <target>Datenschutz</target>
+            </trans-unit>
+        </body>
+    </file>
+</xliff>

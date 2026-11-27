@@ -7,6 +7,9 @@ categories:
   semanticDelivery.channels:
     label: 'Channels'
     parent: semanticDelivery
+  semanticDelivery.digest:
+    label: 'Newsletter digest'
+    parent: semanticDelivery
 
 settings:
   semanticDelivery.enabled:
@@ -50,3 +53,100 @@ settings:
     type: bool
     default: false
     category: semanticDelivery.channels
+
+  semanticDelivery.digest.enabled:
+    label: 'Enable the newsletter digest'
+    description: 'semantic-delivery:newsletter-digest creates draft campaigns for this site only when this is on'
+    type: bool
+    default: false
+    category: semanticDelivery.digest
+
+  semanticDelivery.digest.weekday:
+    label: 'Weekday'
+    description: 'ISO weekday the digest runs on (1 = Monday … 7 = Sunday); on other days the command does nothing unless --force is given'
+    type: int
+    default: 5
+    category: semanticDelivery.digest
+
+  semanticDelivery.digest.lookbackDays:
+    label: 'Lookback (days)'
+    description: 'The digest lists pages published in this many days before the run'
+    type: int
+    default: 7
+    category: semanticDelivery.digest
+
+  semanticDelivery.digest.maxItems:
+    label: 'Maximum number of items'
+    type: int
+    default: 10
+    category: semanticDelivery.digest
+
+  semanticDelivery.digest.parentPageIds:
+    label: 'Parent pages'
+    description: 'Comma-separated page uids; only pages below one of them are listed. Empty = the whole site'
+    type: string
+    default: ''
+    category: semanticDelivery.digest
+
+  semanticDelivery.digest.lists:
+    label: 'Lists per language'
+    description: 'Listmonk list per site language as "<languageId>:<listId>", comma-separated (e.g. "0:1, 1:2"). Languages without a list get no campaign'
+    type: string
+    default: ''
+    category: semanticDelivery.digest
+
+  semanticDelivery.digest.subject:
+    label: 'Subject'
+    description: 'Subject pattern of the default language; empty = built-in ("Woche {week}: {title}"). Placeholders: {week}, {week2}, {year}, {title}, {count}. Another language reads subject<Iso>, e.g. subjectEn'
+    type: string
+    default: ''
+    category: semanticDelivery.digest
+
+  semanticDelivery.digest.senderIdentity:
+    label: 'Sender'
+    description: 'Name and postal address shown in the footer of every digest'
+    type: string
+    default: ''
+    category: semanticDelivery.digest
+
+  semanticDelivery.digest.imprintPageUid:
+    label: 'Imprint page'
+    description: 'Page uid of the imprint, linked in the footer'
+    type: int
+    default: 0
+    category: semanticDelivery.digest
+
+  semanticDelivery.digest.privacyPageUid:
+    label: 'Privacy page'
+    description: 'Page uid of the privacy policy, linked in the footer'
+    type: int
+    default: 0
+    category: semanticDelivery.digest
+
+  semanticDelivery.digest.templatePath:
+    label: 'HTML template'
+    description: 'EXT: path of the Fluid template for the HTML part; empty = the built-in one'
+    type: string
+    default: ''
+    category: semanticDelivery.digest
+
+  semanticDelivery.digest.listmonk.baseUrl:
+    label: 'Listmonk base URL'
+    description: 'e.g. http://listmonk.example.svc.cluster.local:9000. The API token is not a setting: it is read from the secret listmonk_api_token'
+    type: string
+    default: ''
+    category: semanticDelivery.digest
+
+  semanticDelivery.digest.listmonk.apiUser:
+    label: 'Listmonk API user'
+    description: 'Name of the Listmonk API user; it needs campaigns:get and campaigns:manage, and should not have campaigns:send'
+    type: string
+    default: ''
+    category: semanticDelivery.digest
+
+  semanticDelivery.digest.listmonk.templateId:
+    label: 'Listmonk template id'
+    description: 'Id of a Listmonk campaign template that only places the content ({{ template "content" . }}); the digest brings the complete document'
+    type: int
+    default: 0
+    category: semanticDelivery.digest
