@@ -37,6 +37,10 @@ final readonly class DigestLabelProvider
             viewInBrowser: $label('viewInBrowser'),
             imprint: $label('imprint'),
             privacy: $label('privacy'),
+            topicSubject: $label('topicSubject'),
+            topicKicker: $label('topicKicker'),
+            topicIntro: $label('topicIntro'),
+            topicReason: $label('topicReason'),
         );
     }
 }

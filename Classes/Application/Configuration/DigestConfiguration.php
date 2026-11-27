@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Koh\SemanticDelivery\Application\Configuration;
 
+use Koh\SemanticDelivery\Domain\Model\Digest\DigestTopic;
+
 /**
  * The `semanticDelivery.digest` settings of one site, parsed and checked.
  *
@@ -17,9 +19,12 @@ final readonly class DigestConfiguration
     public const int DEFAULT_MAX_ITEMS = 10;
 
     /**
-     * @param array<int, int>       $listIds         site language id => list id
+     * @param array<int, int>       $listIds              site language id => list id
      * @param list<int>             $parentPageIds
-     * @param array<string, string> $subjectPatterns '' (default language) or ISO code => pattern
+     * @param array<string, string> $subjectPatterns      '' (default language) or ISO code => pattern
+     * @param list<DigestTopic>     $topics               the well-formed entries of `topics`
+     * @param list<string>          $topicProblems        one line per malformed entry of `topics`
+     * @param array<string, string> $topicSubjectPatterns as $subjectPatterns, for the topic editions
      */
     public function __construct(
         public bool $enabled = false,
@@ -36,6 +41,9 @@ final readonly class DigestConfiguration
         public string $baseUrl = '',
         public string $apiUser = '',
         public int $templateId = 0,
+        public array $topics = [],
+        public array $topicProblems = [],
+        public array $topicSubjectPatterns = [],
     ) {}
 
     /**
@@ -45,17 +53,7 @@ final readonly class DigestConfiguration
     {
         $listmonk = \is_array($settings['listmonk'] ?? null) ? $settings['listmonk'] : [];
 
-        $subjects = [];
-        foreach ($settings as $key => $value) {
-            if (!\is_string($key) || !\is_scalar($value)) {
-                continue;
-            }
-            if ('subject' === $key) {
-                $subjects[''] = trim((string) $value);
-            } elseif (1 === preg_match('/^subject([A-Z][a-z])$/', $key, $match)) {
-                $subjects[strtolower($match[1])] = trim((string) $value);
-            }
-        }
+        [$topics, $topicProblems] = self::parseTopics($settings['topics'] ?? []);
 
         return new self(
             enabled: (bool) ($settings['enabled'] ?? false),
@@ -64,7 +62,7 @@ final readonly class DigestConfiguration
             maxItems: self::intBetween($settings['maxItems'] ?? null, 1, 100, self::DEFAULT_MAX_ITEMS),
             listIds: self::parseListIds(self::string($settings['lists'] ?? '')),
             parentPageIds: self::parseUids(self::string($settings['parentPageIds'] ?? '')),
-            subjectPatterns: array_filter($subjects, static fn(string $pattern): bool => '' !== $pattern),
+            subjectPatterns: self::parsePatterns($settings, 'subject'),
             senderIdentity: self::string($settings['senderIdentity'] ?? ''),
             imprintPageUid: self::intBetween($settings['imprintPageUid'] ?? null, 0, PHP_INT_MAX, 0),
             privacyPageUid: self::intBetween($settings['privacyPageUid'] ?? null, 0, PHP_INT_MAX, 0),
@@ -72,6 +70,9 @@ final readonly class DigestConfiguration
             baseUrl: rtrim(self::string($listmonk['baseUrl'] ?? ''), '/'),
             apiUser: self::string($listmonk['apiUser'] ?? ''),
             templateId: self::intBetween($listmonk['templateId'] ?? null, 0, PHP_INT_MAX, 0),
+            topics: $topics,
+            topicProblems: $topicProblems,
+            topicSubjectPatterns: self::parsePatterns($settings, 'topicSubject'),
         );
     }
 
@@ -81,11 +82,15 @@ final readonly class DigestConfiguration
      */
     public function subjectPatternFor(string $languageCode, bool $isDefaultLanguage): string
     {
-        if (!$isDefaultLanguage && isset($this->subjectPatterns[strtolower($languageCode)])) {
-            return $this->subjectPatterns[strtolower($languageCode)];
-        }
+        return self::patternFor($this->subjectPatterns, $languageCode, $isDefaultLanguage);
+    }
 
-        return $isDefaultLanguage ? ($this->subjectPatterns[''] ?? '') : '';
+    /**
+     * The same for a topic edition: `topicSubjectEn`, else `topicSubject`.
+     */
+    public function topicSubjectPatternFor(string $languageCode, bool $isDefaultLanguage): string
+    {
+        return self::patternFor($this->topicSubjectPatterns, $languageCode, $isDefaultLanguage);
     }
 
     /**
@@ -117,11 +122,148 @@ final readonly class DigestConfiguration
         if ($this->privacyPageUid < 1) {
             $problems[] = 'semanticDelivery.digest.privacyPageUid is not set';
         }
-        if ([] === $this->listIds) {
+        // A site may send topic editions only; without either there is
+        // nothing to create.
+        if ([] === $this->listIds && [] === $this->topics) {
             $problems[] = 'semanticDelivery.digest.lists names no list (expected "<languageId>:<listId>, ...")';
         }
 
-        return $problems;
+        return [...$problems, ...$this->topicProblems];
+    }
+
+    /**
+     * Whether any topic has a list for the language.
+     */
+    public function hasTopicFor(int $languageId): bool
+    {
+        foreach ($this->topics as $topic) {
+            if ($topic->listIdFor($languageId) > 0) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * One topic per entry:
+     * "<key> | <categoryUid>, ... | <languageId>:<listId>:<label> | ...".
+     *
+     * Unlike a malformed pair in `lists`, a malformed topic is reported: it
+     * would otherwise be an edition that silently never appears. The whole
+     * entry is left out, so half a topic creates nothing either.
+     *
+     * @return array{list<DigestTopic>, list<string>}
+     */
+    private static function parseTopics(mixed $value): array
+    {
+        // A list of strings from the site settings; one entry per line when
+        // the value arrives as a single string.
+        $entries = \is_array($value) ? $value : (\is_scalar($value) ? preg_split('/\R/u', (string) $value) : []);
+        $topics = [];
+        $problems = [];
+        $number = 0;
+        foreach (false === $entries ? [] : $entries as $entry) {
+            if (\is_scalar($entry) && '' === trim((string) $entry)) {
+                continue;
+            }
+            ++$number;
+            $result = \is_scalar($entry) ? self::parseTopic((string) $entry, $topics) : 'is not a string';
+            if ($result instanceof DigestTopic) {
+                $topics[$result->key] = $result;
+                continue;
+            }
+            $problems[] = \sprintf(
+                'semanticDelivery.digest.topics entry %d%s %s (expected "<key> | <categoryUid>, ... | <languageId>:<listId>:<label> | ...")',
+                $number,
+                \is_scalar($entry) ? ' ("' . trim((string) $entry) . '")' : '',
+                $result,
+            );
+        }
+
+        return [array_values($topics), $problems];
+    }
+
+    /**
+     * @param array<string, DigestTopic> $known the topics parsed so far, by key
+     *
+     * @return DigestTopic|string the topic, or what is wrong with the entry
+     */
+    private static function parseTopic(string $entry, array $known): DigestTopic|string
+    {
+        $segments = array_map(trim(...), explode('|', $entry));
+        if (\count($segments) < 3) {
+            return 'needs a key, categories and at least one language';
+        }
+        $key = $segments[0];
+        if (1 !== preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $key)) {
+            return 'has a key that is not lower-case letters, digits and single hyphens';
+        }
+        if (isset($known[$key])) {
+            return 'repeats the key "' . $key . '"';
+        }
+
+        $categoryUids = [];
+        foreach (explode(',', $segments[1]) as $part) {
+            $part = trim($part);
+            if (1 !== preg_match('/^\d+$/', $part) || (int) $part < 1) {
+                return 'has a category that is not a positive uid';
+            }
+            $categoryUids[] = (int) $part;
+        }
+
+        $listIds = [];
+        $labels = [];
+        foreach (\array_slice($segments, 2) as $segment) {
+            if (1 !== preg_match('/^(\d+)\s*:\s*(\d+)\s*:\s*(\S.*)$/su', $segment, $match) || (int) $match[2] < 1) {
+                return 'has a language that is not "<languageId>:<listId>:<label>"';
+            }
+            $languageId = (int) $match[1];
+            if (isset($listIds[$languageId])) {
+                return 'names language ' . $languageId . ' twice';
+            }
+            $listIds[$languageId] = (int) $match[2];
+            $labels[$languageId] = trim($match[3]);
+        }
+
+        return new DigestTopic($key, array_values(array_unique($categoryUids)), $listIds, $labels);
+    }
+
+    /**
+     * `<name>` is the pattern of the default language, `<name>En` etc. the
+     * one of another language; empty patterns are left out.
+     *
+     * @param array<array-key, mixed> $settings
+     *
+     * @return array<string, string> '' (default language) or ISO code => pattern
+     */
+    private static function parsePatterns(array $settings, string $name): array
+    {
+        $patterns = [];
+        foreach ($settings as $key => $value) {
+            if (!\is_string($key) || !\is_scalar($value)) {
+                continue;
+            }
+            if ($name === $key) {
+                $patterns[''] = trim((string) $value);
+            } elseif (1 === preg_match('/^' . preg_quote($name, '/') . '([A-Z][a-z])$/', $key, $match)) {
+                $patterns[strtolower($match[1])] = trim((string) $value);
+            }
+        }
+
+        return array_filter($patterns, static fn(string $pattern): bool => '' !== $pattern);
+    }
+
+    /**
+     * @param array<string, string> $patterns
+     */
+    private static function patternFor(array $patterns, string $languageCode, bool $isDefaultLanguage): string
+    {
+        if (!$isDefaultLanguage && isset($patterns[strtolower($languageCode)])) {
+            return $patterns[strtolower($languageCode)];
+        }
+
+        return $isDefaultLanguage ? ($patterns[''] ?? '') : '';
     }
 
     /**

@@ -18,6 +18,8 @@ semanticDelivery:
     parentPageIds: ''
     lists: ''
     subject: ''
+    topics: []
+    topicSubject: ''
     senderIdentity: ''
     imprintPageUid: 0
     privacyPageUid: 0

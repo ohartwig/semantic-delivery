@@ -9,6 +9,8 @@ namespace Koh\SemanticDelivery\Domain\Model\Digest;
  * items: the list it goes to, the copy, and the links of the footer.
  *
  * Link URLs are plain; an empty string means the link is not configured.
+ * $listId is the list of the general digest; 0 when the language only has
+ * topic editions, which bring their own lists.
  */
 final readonly class DigestEdition
 {

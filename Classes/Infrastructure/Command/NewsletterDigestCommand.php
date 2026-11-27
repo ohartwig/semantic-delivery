@@ -26,7 +26,8 @@ use TYPO3\CMS\Core\Site\SiteFinder;
 
 /**
  * Creates the weekly newsletter digest of one site as draft campaigns in
- * Listmonk, one per language that has a list.
+ * Listmonk: one per language that has a list, and one per topic and language
+ * the topic has a list for.
  *
  * Exit codes: 0 when there was nothing to do (disabled, another weekday,
  * nothing published, the campaign exists) or the drafts were created; 1 on
@@ -96,11 +97,21 @@ final class NewsletterDigestCommand extends Command
             return Command::FAILURE;
         }
 
+        // A dry run goes on with the topics that parsed, and says what a
+        // real run would refuse.
+        if ($dryRun && [] !== $configuration->topicProblems) {
+            $io->warning(array_merge(['Topic entries a real run fails on:'], $configuration->topicProblems));
+        }
+
         $editions = $this->editions($site, $configuration);
         if ([] === $editions) {
-            $io->error('No enabled site language has a list in semanticDelivery.digest.lists.');
+            $io->error('No enabled site language has a list in semanticDelivery.digest.lists or semanticDelivery.digest.topics.');
 
             return Command::FAILURE;
+        }
+        foreach ($this->topicLanguagesWithoutSiteLanguage($site, $configuration) as $line) {
+            $this->logger->warning('Newsletter digest: ' . $line, ['site' => $siteIdentifier]);
+            $io->warning($line);
         }
 
         $gateway = null;
@@ -131,14 +142,17 @@ final class NewsletterDigestCommand extends Command
     }
 
     /**
+     * The languages that get a campaign: those with a list of their own
+     * (the general digest) or with a list of at least one topic.
+     *
      * @return list<DigestEdition>
      */
     private function editions(Site $site, DigestConfiguration $configuration): array
     {
         $editions = [];
         foreach ($site->getLanguages() as $language) {
-            $listId = $configuration->listIds[$language->getLanguageId()] ?? null;
-            if (null === $listId) {
+            $listId = $configuration->listIds[$language->getLanguageId()] ?? 0;
+            if (0 === $listId && !$configuration->hasTopicFor($language->getLanguageId())) {
                 continue;
             }
             $base = $language->getBase();
@@ -157,6 +171,30 @@ final class NewsletterDigestCommand extends Command
         }
 
         return $editions;
+    }
+
+    /**
+     * A topic list for a language the site does not have (or has disabled)
+     * is most likely a wrong language id: said, not passed over.
+     *
+     * @return list<string>
+     */
+    private function topicLanguagesWithoutSiteLanguage(Site $site, DigestConfiguration $configuration): array
+    {
+        $languageIds = [];
+        foreach ($site->getLanguages() as $language) {
+            $languageIds[$language->getLanguageId()] = true;
+        }
+        $lines = [];
+        foreach ($configuration->topics as $topic) {
+            foreach (array_keys($topic->listIds) as $languageId) {
+                if (!isset($languageIds[$languageId])) {
+                    $lines[] = \sprintf('Topic "%s" names language %d, which is not an enabled language of the site; no campaign for it.', $topic->key, $languageId);
+                }
+            }
+        }
+
+        return $lines;
     }
 
     private function siteTitle(Site $site, SiteLanguage $language): string
@@ -207,6 +245,7 @@ final class NewsletterDigestCommand extends Command
         foreach ($outcomes as $outcome) {
             $rows[] = [
                 $outcome->languageCode,
+                '' !== $outcome->topicKey ? $outcome->topicKey : '–',
                 $outcome->campaignName,
                 match ($outcome->status) {
                     DigestOutcome::CREATED => 'draft created (id ' . $outcome->campaignId . ')',
@@ -217,9 +256,9 @@ final class NewsletterDigestCommand extends Command
                 (string) $outcome->itemCount,
                 $outcome->subject,
             ];
-            $this->logger->info('Newsletter digest', ['campaign' => $outcome->campaignName, 'status' => $outcome->status, 'items' => $outcome->itemCount]);
+            $this->logger->info('Newsletter digest', ['campaign' => $outcome->campaignName, 'topic' => $outcome->topicKey, 'status' => $outcome->status, 'items' => $outcome->itemCount]);
         }
-        $io->table(['Language', 'Campaign', 'Result', 'Items', 'Subject'], $rows);
+        $io->table(['Language', 'Topic', 'Campaign', 'Result', 'Items', 'Subject'], $rows);
 
         if ($dryRun && $io->isVerbose()) {
             foreach ($outcomes as $outcome) {

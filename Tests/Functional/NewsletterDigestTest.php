@@ -55,6 +55,11 @@ final class NewsletterDigestTest extends FunctionalTestCase
                     'digest' => [
                         'enabled' => true,
                         'lists' => '0:1, 1:2',
+                        'topics' => [
+                            'ai | 1 | 0:11:KI | 1:12:AI',
+                            'ops | 2 | 0:13:Betrieb',
+                            'none | 99 | 0:14:Leer',
+                        ],
                         'senderIdentity' => 'Example, Street 1, 12345 City',
                         'imprintPageUid' => 9,
                         'privacyPageUid' => 12,
@@ -72,9 +77,9 @@ final class NewsletterDigestTest extends FunctionalTestCase
     /**
      * @return list<int>
      */
-    private function collected(int $languageId, array $parents = []): array
+    private function collected(int $languageId, array $parents = [], array $categories = [], int $limit = 10): array
     {
-        $items = $this->get(PublishedPagesDigestRepository::class)->findPublished(self::SITE, $languageId, $this->window(), $parents, 10);
+        $items = $this->get(PublishedPagesDigestRepository::class)->findPublished(self::SITE, $languageId, $this->window(), $parents, $limit, $categories);
 
         return array_map(static fn(DigestItem $item): int => $item->pageUid, $items);
     }
@@ -104,6 +109,38 @@ final class NewsletterDigestTest extends FunctionalTestCase
         self::assertSame('Created this week (EN)', $items[0]->title);
         self::assertSame('English teaser', $items[0]->teaser);
         self::assertSame('https://example.org/en/blog/created-en', $items[0]->url);
+    }
+
+    #[Test]
+    public function categoriesNarrowTheCollectionToTheirPages(): void
+    {
+        // Category 1 is also on the old post (6, outside the window) and on
+        // a content element with the uid of the about page (10): neither
+        // counts.
+        self::assertSame([5, 3], $this->collected(0, [], [1]));
+        self::assertSame([5, 4], $this->collected(0, [], [2]));
+        self::assertSame([5, 3, 4], $this->collected(0, [], [1, 2]), 'a page with two of the categories is listed once');
+        self::assertSame([10], $this->collected(0, [], [3]));
+        self::assertSame([], $this->collected(0, [2], [3]), 'parent pages still apply');
+        self::assertSame([], $this->collected(0, [], [99]));
+    }
+
+    #[Test]
+    public function theLimitCountsThePagesOfTheCategory(): void
+    {
+        // Newest first without categories: 5, 3, 4, 10. The limit must not
+        // cut the list before the category is applied.
+        self::assertSame([5, 3], $this->collected(0, [], [1, 3], 2));
+        self::assertSame([10], $this->collected(0, [], [3], 1));
+    }
+
+    #[Test]
+    public function aTranslationHasTheCategoriesOfItsDefaultLanguagePage(): void
+    {
+        // Post 3 carries category 1; its translation (13) has no relation of
+        // its own to it, and a stray one to category 2.
+        self::assertSame([3], $this->collected(1, [], [1]));
+        self::assertSame([], $this->collected(1, [], [2]));
     }
 
     #[Test]
@@ -150,6 +187,31 @@ final class NewsletterDigestTest extends FunctionalTestCase
         self::assertStringContainsString('Week 48: Created this week (EN)', $display);
         self::assertStringContainsString('Legal notice: https://example.org/en/legal-notice?utm_source=newsletter', $display);
         self::assertStringContainsString('Du bekommst diese E-Mail, weil du den Wochenrückblick von example.org abonniert hast.', $display);
+    }
+
+    #[Test]
+    public function theCommandDryRunListsTheTopicEditions(): void
+    {
+        GeneralUtility::makeInstance(Context::class)->setAspect('date', new DateTimeAspect(new \DateTimeImmutable('@' . self::NOW)));
+        $tester = new CommandTester($this->get(NewsletterDigestCommand::class));
+
+        $exit = $tester->execute(['--site' => self::SITE, '--dry-run' => true], ['verbosity' => OutputInterface::VERBOSITY_VERBOSE]);
+        $display = $tester->getDisplay();
+
+        self::assertSame(0, $exit, $display);
+        self::assertStringContainsString('digest-2026-kw48-ai-de', $display);
+        self::assertStringContainsString('digest-2026-kw48-ai-en', $display);
+        self::assertStringContainsString('digest-2026-kw48-ops-de', $display);
+        self::assertStringNotContainsString('digest-2026-kw48-ops-en', $display);
+        self::assertMatchesRegularExpression('/digest-2026-kw48-none-de\s+nothing published, skipped/', $display);
+        self::assertStringContainsString('KI, Woche 48: Post released by starttime', $display);
+        self::assertStringContainsString('AI, week 48: Created this week (EN)', $display);
+        self::assertStringContainsString('Betrieb, Woche 48: Post released by starttime', $display);
+        self::assertStringContainsString('KI · WOCHE 48 · 2026', $display);
+        self::assertStringContainsString('Das ist in den letzten 7 Tagen zum Thema Betrieb erschienen.', $display);
+        self::assertStringContainsString('You are receiving this email because you subscribed to the weekly AI digest from example.org.', $display);
+        self::assertStringContainsString('utm_campaign=digest-2026-kw48-ai', $display);
+        self::assertStringNotContainsString('Topic entries a real run fails on', $display);
     }
 
     #[Test]

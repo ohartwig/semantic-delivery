@@ -8,6 +8,7 @@ use Koh\SemanticDelivery\Application\Service\Digest\DigestComposer;
 use Koh\SemanticDelivery\Domain\Model\Digest\DigestEdition;
 use Koh\SemanticDelivery\Domain\Model\Digest\DigestItem;
 use Koh\SemanticDelivery\Domain\Model\Digest\DigestLabels;
+use Koh\SemanticDelivery\Domain\Model\Digest\DigestTopic;
 use Koh\SemanticDelivery\Domain\Model\Digest\DigestWindow;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -28,6 +29,10 @@ final class DigestComposerTest extends TestCase
             viewInBrowser: 'Im Browser ansehen',
             imprint: 'Impressum',
             privacy: 'Datenschutz',
+            topicSubject: '{topic}, Woche {week}: {title}',
+            topicKicker: '{topic} · Woche {week} · {year}',
+            topicIntro: 'Das ist in den letzten {days} Tagen zum Thema {topic} erschienen.',
+            topicReason: 'Du bekommst diese E-Mail, weil du den Wochenrückblick zum Thema {topic} von {site} abonniert hast.',
         );
     }
 
@@ -135,6 +140,52 @@ final class DigestComposerTest extends TestCase
     public function campaignNamesCarryTheLanguage(): void
     {
         self::assertSame('digest-2026-kw48-en', (new DigestComposer())->campaignName(self::window(), 'EN'));
+    }
+
+    #[Test]
+    public function aTopicEditionHasItsOwnNameCopyAndCampaignParameter(): void
+    {
+        $topic = new DigestTopic('ai', [12], [0 => 5], [0 => 'KI {{ x }}']);
+        $composer = new DigestComposer();
+
+        $issue = $composer->compose(self::window(), self::edition(), [new DigestItem(1, 'Neu', '', 'https://example.org/neu', 1)], '', 7, $topic);
+
+        self::assertSame('digest-2026-kw48-ai-de', $composer->campaignName(self::window(), 'DE', $topic));
+        self::assertSame('KI {{`{{`}} x }}', $issue->topic);
+        self::assertSame('KI {{`{{`}} x }}, Woche 48: Neu', $issue->subject);
+        self::assertSame('KI {{`{{`}} x }} · Woche 48 · 2026', $issue->kicker);
+        self::assertSame('Das ist in den letzten 7 Tagen zum Thema KI {{`{{`}} x }} erschienen.', $issue->intro);
+        self::assertSame('Du bekommst diese E-Mail, weil du den Wochenrückblick zum Thema KI {{`{{`}} x }} von example.org abonniert hast.', $issue->reason);
+        self::assertSame('https://example.org/neu?utm_source=newsletter&utm_medium=email&utm_campaign=digest-2026-kw48-ai', $issue->items[0]->url);
+        self::assertStringEndsWith('utm_campaign=digest-2026-kw48-ai', $issue->edition->imprintUrl);
+    }
+
+    #[Test]
+    public function aConfiguredTopicSubjectPatternWinsAndTheGeneralDigestHasNoTopic(): void
+    {
+        $composer = new DigestComposer();
+        $items = [new DigestItem(1, 'Neu', '', 'https://example.org/neu', 1)];
+
+        $topical = $composer->compose(self::window(), self::edition(), $items, '[{topic}] {title}', 7, new DigestTopic('ai', [12], [0 => 5], [0 => 'KI']));
+        $general = $composer->compose(self::window(), self::edition(), $items, '[{topic}] {title}', 7);
+
+        self::assertSame('[KI] Neu', $topical->subject);
+        self::assertSame('[] Neu', $general->subject);
+        self::assertSame('', $general->topic);
+        self::assertSame('Woche 48 · 2026', $general->kicker);
+    }
+
+    #[Test]
+    public function aTopicWithoutItsOwnCopyUsesTheGeneralOne(): void
+    {
+        $labels = new DigestLabels('S {title}', 'K', 'H', 'I', 'R', 'Why', 'U', 'V', 'Imp', 'Priv');
+        $edition = new DigestEdition(1, 'en', 0, $labels, 'Example', 'example.org', '');
+
+        $issue = (new DigestComposer())->compose(self::window(), $edition, [new DigestItem(1, 'New', '', 'https://example.org/new', 1)], '', 7, new DigestTopic('ai', [12], [0 => 5], [0 => 'KI']));
+
+        self::assertSame('S New', $issue->subject);
+        self::assertSame('K', $issue->kicker);
+        self::assertSame('ai', $issue->topic, 'a language without a label falls back to the key');
     }
 
     #[Test]

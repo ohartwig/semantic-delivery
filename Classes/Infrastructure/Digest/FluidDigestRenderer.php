@@ -40,6 +40,7 @@ final readonly class FluidDigestRenderer implements DigestRendererInterface
             'edition' => $issue->edition,
             'labels' => $issue->edition->labels,
             'items' => $issue->items,
+            'topic' => $issue->topic,
             'week' => $issue->window->isoWeek(),
             'year' => $issue->window->isoYear(),
             'listmonk' => self::LISTMONK_TAGS,

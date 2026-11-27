@@ -29,6 +29,11 @@ use TYPO3\CMS\Core\Site\SiteFinder;
  * The date of a page is the one the site shows for a post: `lastUpdated`
  * when set, otherwise `crdate`, and never earlier than `starttime` — a post
  * written ahead and released by starttime counts in the week it appeared.
+ *
+ * The categories of a page are the ones of its default-language record
+ * (`pages.categories`, in sys_category_record_mm): a topic is the same in
+ * every language, and a translation whose own relations drifted must not
+ * move a post into another edition.
  */
 final readonly class PublishedPagesDigestRepository implements DigestItemRepositoryInterface
 {
@@ -41,7 +46,7 @@ final readonly class PublishedPagesDigestRepository implements DigestItemReposit
         private LoggerInterface $logger,
     ) {}
 
-    public function findPublished(string $siteIdentifier, int $languageId, DigestWindow $window, array $parentPageIds, int $limit): array
+    public function findPublished(string $siteIdentifier, int $languageId, DigestWindow $window, array $parentPageIds, int $limit, array $categoryUids = []): array
     {
         $site = $this->siteFinder->getSiteByIdentifier($siteIdentifier);
         $rootPageId = $site->getRootPageId();
@@ -79,13 +84,21 @@ final readonly class PublishedPagesDigestRepository implements DigestItemReposit
         }
         $dates = $this->loadDates(array_values($recordUids));
 
+        $published = [];
+        foreach (array_keys($candidates) as $uid) {
+            $publishedAt = $dates[$recordUids[$uid]] ?? 0;
+            if ($window->contains($publishedAt)) {
+                $published[$uid] = $publishedAt;
+            }
+        }
+        if ([] !== $categoryUids) {
+            $published = array_intersect_key($published, $this->loadCategorised(array_keys($published), $categoryUids));
+        }
+
         $items = [];
         $router = $site->getRouter();
-        foreach ($candidates as $uid => $page) {
-            $publishedAt = $dates[$recordUids[$uid]] ?? 0;
-            if (!$window->contains($publishedAt)) {
-                continue;
-            }
+        foreach ($published as $uid => $publishedAt) {
+            $page = $candidates[$uid];
             try {
                 $url = (string) $router->generateUri($uid, ['_language' => $languageId], '', RouterInterface::ABSOLUTE_URL);
             } catch (\Throwable $e) {
@@ -133,6 +146,40 @@ final readonly class PublishedPagesDigestRepository implements DigestItemReposit
         }
 
         return $dates;
+    }
+
+    /**
+     * Which of the pages carry at least one of the categories.
+     *
+     * @param list<int> $pageUids     default-language uids
+     * @param list<int> $categoryUids
+     *
+     * @return array<int, true> page uid => true
+     */
+    private function loadCategorised(array $pageUids, array $categoryUids): array
+    {
+        $categorised = [];
+        // In chunks: the placeholders of one statement are limited, and
+        // SQLite's limit is far lower than MariaDB's.
+        foreach (array_chunk($pageUids, 500) as $chunk) {
+            $qb = $this->connectionPool->getQueryBuilderForTable('sys_category_record_mm');
+            $rows = $qb
+                ->select('uid_foreign')
+                ->from('sys_category_record_mm')
+                ->where(
+                    $qb->expr()->in('uid_local', $qb->createNamedParameter($categoryUids, ArrayParameterType::INTEGER)),
+                    $qb->expr()->in('uid_foreign', $qb->createNamedParameter($chunk, ArrayParameterType::INTEGER)),
+                    $qb->expr()->eq('tablenames', $qb->createNamedParameter('pages')),
+                    $qb->expr()->eq('fieldname', $qb->createNamedParameter('categories')),
+                )
+                ->executeQuery()
+                ->fetchFirstColumn();
+            foreach ($rows as $pageUid) {
+                $categorised[(int) $pageUid] = true;
+            }
+        }
+
+        return $categorised;
     }
 
     /**

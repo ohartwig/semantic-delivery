@@ -14,6 +14,7 @@ use Koh\SemanticDelivery\Domain\Model\Digest\DigestEdition;
 use Koh\SemanticDelivery\Domain\Model\Digest\DigestItem;
 use Koh\SemanticDelivery\Domain\Model\Digest\DigestIssue;
 use Koh\SemanticDelivery\Domain\Model\Digest\DigestOutcome;
+use Koh\SemanticDelivery\Domain\Model\Digest\DigestTopic;
 use Koh\SemanticDelivery\Domain\Model\Digest\DigestWindow;
 use Koh\SemanticDelivery\Domain\Model\Digest\RenderedDigest;
 use Koh\SemanticDelivery\Domain\Repository\DigestItemRepositoryInterface;
@@ -25,6 +26,9 @@ final class DigestServiceTest extends TestCase
     /** @var array<int, list<DigestItem>> */
     private array $itemsByLanguage = [];
 
+    /** @var array<string, list<DigestItem>> "<languageId>:<categoryUid>,..." => items of a topic */
+    private array $itemsByCategories = [];
+
     /** @var list<DigestCampaign> */
     private array $created = [];
 
@@ -35,7 +39,9 @@ final class DigestServiceTest extends TestCase
     {
         $repository = $this->createStub(DigestItemRepositoryInterface::class);
         $repository->method('findPublished')->willReturnCallback(
-            fn(string $site, int $languageId): array => $this->itemsByLanguage[$languageId] ?? [],
+            fn(string $site, int $languageId, DigestWindow $window, array $parents, int $limit, array $categoryUids = []): array => [] === $categoryUids
+                ? $this->itemsByLanguage[$languageId] ?? []
+                : $this->itemsByCategories[$languageId . ':' . implode(',', $categoryUids)] ?? [],
         );
         $renderer = $this->createStub(DigestRendererInterface::class);
         $renderer->method('render')->willReturnCallback(
@@ -138,6 +144,111 @@ final class DigestServiceTest extends TestCase
         self::assertSame(DigestOutcome::DRY_RUN, $outcomes[0]->status);
         self::assertSame('<html>Woche 48: Neu</html>', $outcomes[0]->rendered?->html);
         self::assertSame(1, $outcomes[0]->itemCount);
+    }
+
+    private function configurationWithTopics(): DigestConfiguration
+    {
+        return new DigestConfiguration(
+            enabled: true,
+            listIds: [0 => 1, 1 => 2],
+            templateId: 100,
+            topics: [
+                new DigestTopic('ai', [12, 13], [0 => 5, 1 => 6], [0 => 'KI', 1 => 'AI']),
+                new DigestTopic('commerce', [7], [0 => 8], [0 => 'Handel']),
+            ],
+            topicSubjectPatterns: ['en' => '{topic} weekly: {title}'],
+        );
+    }
+
+    /**
+     * @param list<DigestOutcome> $outcomes
+     *
+     * @return list<string>
+     */
+    private static function summary(array $outcomes): array
+    {
+        return array_map(static fn(DigestOutcome $o): string => $o->campaignName . ' ' . $o->topicKey . ' ' . $o->status, $outcomes);
+    }
+
+    #[Test]
+    public function everyTopicGetsItsOwnDraftPerLanguageNextToTheGeneralDigest(): void
+    {
+        $this->itemsByLanguage = [
+            0 => [new DigestItem(1, 'Neu', '', 'https://example.org/neu', 5), new DigestItem(2, 'KI-Post', '', 'https://example.org/ki', 4)],
+            1 => [new DigestItem(2, 'AI post', '', 'https://example.org/en/ai', 4)],
+        ];
+        $this->itemsByCategories = [
+            '0:12,13' => [new DigestItem(2, 'KI-Post', '', 'https://example.org/ki', 4)],
+            '1:12,13' => [new DigestItem(2, 'AI post', '', 'https://example.org/en/ai', 4)],
+            '0:7' => [new DigestItem(3, 'Shop', '', 'https://example.org/shop', 3)],
+        ];
+
+        $outcomes = $this->service()->run($this->configurationWithTopics(), 'site', $this->editions(), $this->window(), $this->gateway());
+
+        self::assertSame([
+            'digest-2026-kw48-de  created',
+            'digest-2026-kw48-ai-de ai created',
+            'digest-2026-kw48-commerce-de commerce created',
+            'digest-2026-kw48-en  created',
+            'digest-2026-kw48-ai-en ai created',
+        ], self::summary($outcomes));
+        self::assertSame([1, 5, 8, 2, 6], array_map(static fn(DigestCampaign $c): int => $c->listId, $this->created));
+        self::assertSame(
+            ['Woche 48: Neu', 'KI, Woche 48: KI-Post', 'Handel, Woche 48: Shop', 'Woche 48: AI post', 'AI weekly: AI post'],
+            array_map(static fn(DigestCampaign $c): string => $c->subject, $this->created),
+        );
+        self::assertSame(['digest'], $this->created[0]->tags);
+        self::assertSame(['digest', 'digest-ai'], $this->created[1]->tags);
+        self::assertSame(1, $outcomes[1]->itemCount);
+    }
+
+    #[Test]
+    public function aTopicWithoutPagesInTheWindowGetsNoCampaign(): void
+    {
+        $this->itemsByLanguage = [0 => [new DigestItem(1, 'Neu', '', 'https://example.org/neu', 5)]];
+        $this->itemsByCategories = ['0:7' => [new DigestItem(3, 'Shop', '', 'https://example.org/shop', 3)]];
+
+        $outcomes = $this->service()->run($this->configurationWithTopics(), 'site', [DigestComposerTest::edition()], $this->window(), $this->gateway());
+
+        self::assertSame([
+            'digest-2026-kw48-de  created',
+            'digest-2026-kw48-ai-de ai empty',
+            'digest-2026-kw48-commerce-de commerce created',
+        ], self::summary($outcomes));
+        self::assertCount(2, $this->created);
+    }
+
+    #[Test]
+    public function idempotencyHoldsPerTopic(): void
+    {
+        $this->itemsByLanguage = [0 => [new DigestItem(1, 'Neu', '', 'https://example.org/neu', 5)]];
+        $this->itemsByCategories = [
+            '0:12,13' => [new DigestItem(2, 'KI-Post', '', 'https://example.org/ki', 4)],
+            '0:7' => [new DigestItem(3, 'Shop', '', 'https://example.org/shop', 3)],
+        ];
+        $this->existing = ['digest-2026-kw48-de', 'digest-2026-kw48-ai-de'];
+
+        $outcomes = $this->service()->run($this->configurationWithTopics(), 'site', [DigestComposerTest::edition()], $this->window(), $this->gateway());
+
+        self::assertSame([
+            'digest-2026-kw48-de  exists',
+            'digest-2026-kw48-ai-de ai exists',
+            'digest-2026-kw48-commerce-de commerce created',
+        ], self::summary($outcomes));
+        self::assertSame(['digest-2026-kw48-commerce-de'], array_map(static fn(DigestCampaign $c): string => $c->name, $this->created));
+    }
+
+    #[Test]
+    public function aLanguageWithoutAGeneralListOnlyGetsItsTopics(): void
+    {
+        $this->itemsByLanguage = [1 => [new DigestItem(2, 'AI post', '', 'https://example.org/en/ai', 4)]];
+        $this->itemsByCategories = ['1:12,13' => [new DigestItem(2, 'AI post', '', 'https://example.org/en/ai', 4)]];
+        $english = new DigestEdition(1, 'en', 0, DigestComposerTest::labels(), 'Example', 'example.org', 'https://example.org/en/');
+
+        $outcomes = $this->service()->run($this->configurationWithTopics(), 'site', [$english], $this->window(), null, true);
+
+        self::assertSame(['digest-2026-kw48-ai-en ai dry-run'], self::summary($outcomes));
+        self::assertSame('<html>AI weekly: AI post</html>', $outcomes[0]->rendered?->html);
     }
 
     #[Test]

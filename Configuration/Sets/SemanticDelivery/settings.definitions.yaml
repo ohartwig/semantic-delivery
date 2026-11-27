@@ -102,6 +102,20 @@ settings:
     default: ''
     category: semanticDelivery.digest
 
+  semanticDelivery.digest.topics:
+    label: 'Topic editions'
+    description: 'One entry per topic: "<key> | <categoryUid>, ... | <languageId>:<listId>:<label> | ..." (e.g. "ai | 12, 13 | 0:5:Künstliche Intelligenz | 1:6:Artificial intelligence"). Each topic gets its own draft per language, with only the pages that carry one of its categories, sent to the list named for that language'
+    type: stringlist
+    default: []
+    category: semanticDelivery.digest
+
+  semanticDelivery.digest.topicSubject:
+    label: 'Subject of a topic edition'
+    description: 'Subject pattern of the default language for topic editions; empty = built-in ("{topic}, Woche {week}: {title}"). Placeholders as in the subject, plus {topic}. Another language reads topicSubject<Iso>, e.g. topicSubjectEn'
+    type: string
+    default: ''
+    category: semanticDelivery.digest
+
   semanticDelivery.digest.senderIdentity:
     label: 'Sender'
     description: 'Name and postal address shown in the footer of every digest'

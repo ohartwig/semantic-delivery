@@ -7,6 +7,7 @@ namespace Koh\SemanticDelivery\Application\Service\Digest;
 use Koh\SemanticDelivery\Domain\Model\Digest\DigestEdition;
 use Koh\SemanticDelivery\Domain\Model\Digest\DigestItem;
 use Koh\SemanticDelivery\Domain\Model\Digest\DigestIssue;
+use Koh\SemanticDelivery\Domain\Model\Digest\DigestTopic;
 use Koh\SemanticDelivery\Domain\Model\Digest\DigestWindow;
 
 /**
@@ -22,6 +23,10 @@ use Koh\SemanticDelivery\Domain\Model\Digest\DigestWindow;
  * Placeholders in subject patterns: {week} (48), {week2} (zero-padded),
  * {year} (ISO year), {title} (the first item), {count}. In the intro:
  * {days}, {count}. In the kicker: {week}, {year}. In the reason line: {site}.
+ *
+ * A topic edition takes the topic* copy of DigestLabels where it is set, and
+ * {topic} — the name of the topic in the language of the edition — is
+ * available in all four. In the general digest {topic} is empty.
  */
 final readonly class DigestComposer
 {
@@ -30,12 +35,16 @@ final readonly class DigestComposer
     /**
      * @param list<DigestItem> $items newest first; must not be empty
      */
-    public function compose(DigestWindow $window, DigestEdition $edition, array $items, string $subjectPattern, int $lookbackDays): DigestIssue
+    public function compose(DigestWindow $window, DigestEdition $edition, array $items, string $subjectPattern, int $lookbackDays, ?DigestTopic $topic = null): DigestIssue
     {
         if ([] === $items) {
             throw new \InvalidArgumentException('A digest needs at least one item', 1764230101);
         }
-        $campaign = $window->issueKey();
+        $campaign = $this->campaignKey($window, $topic);
+        $labels = $edition->labels;
+        // The label is configuration, like the sender: escaped once here.
+        $topicLabel = null === $topic ? '' : self::escapeTemplate(self::singleLine($topic->labelFor($edition->languageId)));
+        $copy = static fn(string $general, string $forTopic): string => null !== $topic && '' !== $forTopic ? $forTopic : $general;
 
         $composed = [];
         foreach ($items as $item) {
@@ -62,29 +71,47 @@ final readonly class DigestComposer
             privacyUrl: $siteLink($edition->privacyUrl),
         );
 
-        $pattern = '' !== $subjectPattern ? $subjectPattern : $edition->labels->subject;
+        $pattern = '' !== $subjectPattern ? $subjectPattern : $copy($labels->subject, $labels->topicSubject);
         $count = (string) \count($composed);
 
         return new DigestIssue(
             window: $window,
             edition: $escapedEdition,
             items: $composed,
-            subject: self::subject($pattern, $window, $items[0]->title, \count($items)),
-            kicker: strtr($edition->labels->kicker, ['{week}' => (string) $window->isoWeek(), '{year}' => (string) $window->isoYear()]),
-            intro: strtr($edition->labels->intro, ['{days}' => (string) $lookbackDays, '{count}' => $count]),
-            reason: strtr($edition->labels->reason, ['{site}' => '' !== $escapedEdition->siteHost ? $escapedEdition->siteHost : $escapedEdition->siteTitle]),
+            subject: self::subject($pattern, $window, $items[0]->title, \count($items), $topicLabel),
+            kicker: strtr($copy($labels->kicker, $labels->topicKicker), ['{week}' => (string) $window->isoWeek(), '{year}' => (string) $window->isoYear(), '{topic}' => $topicLabel]),
+            intro: strtr($copy($labels->intro, $labels->topicIntro), ['{days}' => (string) $lookbackDays, '{count}' => $count, '{topic}' => $topicLabel]),
+            reason: strtr($copy($labels->reason, $labels->topicReason), ['{site}' => '' !== $escapedEdition->siteHost ? $escapedEdition->siteHost : $escapedEdition->siteTitle, '{topic}' => $topicLabel]),
+            topic: $topicLabel,
         );
     }
 
-    public function campaignName(DigestWindow $window, string $languageCode): string
+    /**
+     * `digest-2026-kw48-de` for the general digest, `digest-2026-kw48-ai-de`
+     * for the topic `ai`. A language code has no hyphen and a topic name has
+     * one segment more than a general one, so no two campaigns of a week
+     * share a name.
+     */
+    public function campaignName(DigestWindow $window, string $languageCode, ?DigestTopic $topic = null): string
     {
-        return $window->issueKey() . '-' . strtolower($languageCode);
+        return $this->campaignKey($window, $topic) . '-' . strtolower($languageCode);
+    }
+
+    /**
+     * The utm_campaign value: the issue key, with the topic key appended in
+     * a topic edition (`digest-2026-kw48-ai`).
+     */
+    public function campaignKey(DigestWindow $window, ?DigestTopic $topic = null): string
+    {
+        return $window->issueKey() . (null === $topic ? '' : '-' . $topic->key);
     }
 
     /**
      * Single pass: a title containing "{week}" stays as it is.
+     *
+     * @param string $topicLabel escaped already; '' in the general digest
      */
-    public static function subject(string $pattern, DigestWindow $window, string $firstTitle, int $count): string
+    public static function subject(string $pattern, DigestWindow $window, string $firstTitle, int $count, string $topicLabel = ''): string
     {
         $subject = strtr($pattern, [
             '{week}' => (string) $window->isoWeek(),
@@ -92,6 +119,7 @@ final readonly class DigestComposer
             '{year}' => (string) $window->isoYear(),
             '{title}' => self::escapeTemplate(self::singleLine($firstTitle)),
             '{count}' => (string) $count,
+            '{topic}' => $topicLabel,
         ]);
 
         return self::singleLine($subject);
