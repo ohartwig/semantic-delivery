@@ -140,4 +140,95 @@ final class ListmonkClientTest extends TestCase
         $this->expectException(ListmonkApiException::class);
         $this->client([$this->reply(200, ['data' => []])])->createDraft($this->campaign());
     }
+
+    #[Test]
+    public function theRequestNeitherThrowsOnStatusNorFollowsRedirects(): void
+    {
+        $this->client([$this->reply(200, ['data' => ['id' => 1]])])->createDraft(new DigestCampaign('n', 'Wöche/1', 1, 100, '<p>ü</p>', 't'));
+
+        self::assertFalse($this->requests[0]['options']['http_errors']);
+        self::assertFalse($this->requests[0]['options']['allow_redirects']);
+        self::assertSame('application/json', $this->requests[0]['options']['headers']['Content-Type']);
+        self::assertStringContainsString('"subject":"Wöche/1"', (string) $this->requests[0]['options']['body']);
+    }
+
+    #[Test]
+    public function aRedirectIsAnError(): void
+    {
+        $this->expectExceptionCode(1764230304);
+        $this->client([$this->reply(300, ['data' => []])])->campaignExists('x');
+    }
+
+    #[Test]
+    public function exactlyOneFullPageOfTotalEndsThePaging(): void
+    {
+        $full = array_map(static fn(int $i): array => ['name' => 'c' . $i], range(1, 100));
+        $client = $this->client([
+            $this->reply(200, ['data' => ['results' => $full, 'total' => 100]]),
+        ]);
+
+        self::assertFalse($client->campaignExists('x'));
+        self::assertCount(1, $this->requests);
+
+        $client = $this->client([
+            $this->reply(200, ['data' => ['results' => $full, 'total' => '101']]),
+            $this->reply(200, ['data' => ['results' => [['name' => 'x']], 'total' => '101']]),
+        ]);
+        self::assertTrue($client->campaignExists('x'));
+        self::assertCount(2, $this->requests);
+    }
+
+    #[Test]
+    public function aLongErrorMessageIsShortenedToOneLine(): void
+    {
+        $client = $this->client([$this->reply(500, ['message' => "  first\n" . str_repeat('ä', 300) . '  '])]);
+
+        try {
+            $client->campaignExists('x');
+            self::fail('no exception');
+        } catch (ListmonkApiException $e) {
+            self::assertSame('Listmonk API GET /api/campaigns returned HTTP 500: first ' . str_repeat('ä', 194), $e->getMessage());
+            self::assertSame(1764230304, $e->getCode());
+        }
+    }
+
+    #[Test]
+    public function errorBodiesWithoutAMessageAddNothing(): void
+    {
+        $client = $this->client([$this->reply(502, ['error' => 'x'])]);
+
+        try {
+            $client->campaignExists('x');
+            self::fail('no exception');
+        } catch (ListmonkApiException $e) {
+            self::assertSame('Listmonk API GET /api/campaigns returned HTTP 502', $e->getMessage());
+        }
+    }
+
+    #[Test]
+    public function aDataMemberThatIsNoObjectIsAnError(): void
+    {
+        $this->expectExceptionCode(1764230305);
+        $this->client([$this->reply(200, ['data' => 'x'])])->campaignExists('x');
+    }
+
+    #[Test]
+    public function idOneIsAValidId(): void
+    {
+        self::assertSame(1, $this->client([$this->reply(200, ['data' => ['id' => 1]])])->createDraft($this->campaign()));
+    }
+
+    #[Test]
+    public function aMissingIdNamesItsErrorCode(): void
+    {
+        $this->expectExceptionCode(1764230302);
+        $this->client([$this->reply(200, ['data' => ['id' => '7']])])->createDraft($this->campaign());
+    }
+
+    #[Test]
+    public function aTransportErrorNamesItsErrorCode(): void
+    {
+        $this->expectExceptionCode(1764230303);
+        $this->client([new \RuntimeException('down')])->campaignExists('x');
+    }
 }

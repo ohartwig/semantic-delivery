@@ -143,4 +143,43 @@ final class DigestComposerTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         (new DigestComposer())->compose(self::window(), self::edition(), [], '', 7);
     }
+
+    /**
+     * @return array<string, array{string, int, string}>
+     */
+    public static function teasers(): array
+    {
+        return [
+            'cut at the last space' => ['aaaa bbbb cccc dddd', 12, 'aaaa bbbb…'],
+            'a late space' => ['aaaaaaaaaa bb', 12, 'aaaaaaaaaa…'],
+            'a space at half the length is too early' => ['aaaaaa bbbbbbbbbb', 12, 'aaaaaa bbbbb…'],
+            'exactly the length' => ['aaaa bbbb cc', 12, 'aaaa bbbb cc'],
+            'punctuation before the ellipsis is dropped' => ['aaaa, bbbb', 7, 'aaaa…'],
+            'multibyte characters count once' => ['äöü äöü äöü', 8, 'äöü äöü…'],
+            'outer whitespace' => ["  x \n ", 10, 'x'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('teasers')]
+    public function teasersAreCutLikeThis(string $text, int $length, string $expected): void
+    {
+        self::assertSame($expected, DigestComposer::teaser($text, $length));
+    }
+
+    #[Test]
+    public function anEmptyDigestNamesItsErrorCode(): void
+    {
+        $this->expectExceptionCode(1764230101);
+        (new DigestComposer())->compose(self::window(), self::edition(), [], '', 7);
+    }
+
+    #[Test]
+    public function aParameterValueContainingEqualsSignsIsKept(): void
+    {
+        self::assertSame(
+            'https://example.org/a?x=a=b&utm_source=newsletter&utm_medium=email&utm_campaign=c',
+            DigestComposer::withCampaignParameters('https://example.org/a?x=a=b&utm_medium=old=x', 'c'),
+        );
+    }
 }
