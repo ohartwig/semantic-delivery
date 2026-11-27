@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="{edition.languageCode}" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="dark">
+<meta name="supported-color-schemes" content="dark">
+<title>{issue.subject}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#090A10;color:#EEF0F6;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#090A10;">{issue.intro}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#090A10" style="background-color:#090A10;border-collapse:collapse;">
+<tr>
+<td align="center" style="padding:32px 16px;">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;border-collapse:collapse;">
+
+<tr>
+<td style="padding:0 0 24px 0;border-bottom:1px solid #232738;font-family:'JetBrains Mono',Menlo,Consolas,'Courier New',monospace;font-size:12px;line-height:18px;letter-spacing:0.12em;text-transform:uppercase;color:#6B7086;">
+{issue.kicker}
+</td>
+</tr>
+
+<tr>
+<td style="padding:32px 0 16px 0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:34px;line-height:38px;font-weight:800;letter-spacing:-0.04em;color:#EEF0F6;">
+<f:if condition="{edition.homeUrl}">
+<f:then><a href="{edition.homeUrl}" style="color:#EEF0F6;text-decoration:none;">{edition.siteTitle}</a></f:then>
+<f:else>{edition.siteTitle}</f:else>
+</f:if>
+<br><span style="color:#FFA052;">{labels.headline}</span>
+</td>
+</tr>
+
+<tr>
+<td style="padding:0 0 32px 0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:17px;line-height:26px;color:#A3A8BA;">
+{issue.intro}
+</td>
+</tr>
+
+<f:for each="{items}" as="item">
+<tr>
+<td style="padding:24px 0;border-top:1px solid #232738;">
+<p style="margin:0 0 8px 0;font-family:'JetBrains Mono',Menlo,Consolas,'Courier New',monospace;font-size:12px;line-height:18px;letter-spacing:0.12em;text-transform:uppercase;color:#6B7086;"><f:format.date format="d.m.Y" date="{item.publishedAt}" /></p>
+<h2 style="margin:0 0 8px 0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:22px;line-height:27px;font-weight:700;letter-spacing:-0.03em;color:#EEF0F6;"><a href="{item.url}" style="color:#EEF0F6;text-decoration:none;">{item.title}</a></h2>
+<f:if condition="{item.teaser}">
+<p style="margin:0 0 12px 0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#A3A8BA;">{item.teaser}</p>
+</f:if>
+<p style="margin:0;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;"><a href="{item.url}" style="color:#4D8AFF;text-decoration:underline;">{labels.readMore}</a></p>
+</td>
+</tr>
+</f:for>
+
+<tr>
+<td bgcolor="#10121C" style="padding:24px;background-color:#10121C;border-top:1px solid #3A3F56;font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:20px;color:#A3A8BA;">
+<p style="margin:0 0 12px 0;">{issue.reason}</p>
+<p style="margin:0 0 12px 0;"><a href="{listmonk.unsubscribeUrl}" style="color:#4D8AFF;text-decoration:underline;">{labels.unsubscribe}</a> &nbsp;&middot;&nbsp; <a href="{listmonk.messageUrl}" style="color:#4D8AFF;text-decoration:underline;">{labels.viewInBrowser}</a></p>
+<f:if condition="{edition.senderIdentity}">
+<p style="margin:0 0 12px 0;color:#6B7086;">{edition.senderIdentity}</p>
+</f:if>
+<p style="margin:0;">
+<f:if condition="{edition.imprintUrl}"><a href="{edition.imprintUrl}" style="color:#4D8AFF;text-decoration:underline;">{labels.imprint}</a></f:if>
+<f:if condition="{edition.imprintUrl} && {edition.privacyUrl}"> &nbsp;&middot;&nbsp; </f:if>
+<f:if condition="{edition.privacyUrl}"><a href="{edition.privacyUrl}" style="color:#4D8AFF;text-decoration:underline;">{labels.privacy}</a></f:if>
+</p>
+</td>
+</tr>
+
+</table>
+</td>
+</tr>
+</table>
+</body>
+</html>

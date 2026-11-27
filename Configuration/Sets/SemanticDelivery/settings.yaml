@@ -10,3 +10,19 @@ semanticDelivery:
       enabled: false
     socialMedia:
       enabled: true
+  digest:
+    enabled: false
+    weekday: 5
+    lookbackDays: 7
+    maxItems: 10
+    parentPageIds: ''
+    lists: ''
+    subject: ''
+    senderIdentity: ''
+    imprintPageUid: 0
+    privacyPageUid: 0
+    templatePath: ''
+    listmonk:
+      baseUrl: ''
+      apiUser: ''
+      templateId: 0

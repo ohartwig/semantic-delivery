@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
+    <file source-language="en" datatype="plaintext" original="EXT:semantic_delivery/Resources/Private/Language/locallang_digest.xlf" date="2026-11-27T00:00:00Z" product-name="semantic_delivery">
+        <body>
+            <trans-unit id="subject">
+                <source>Week {week}: {title}</source>
+            </trans-unit>
+            <trans-unit id="kicker">
+                <source>Week {week} · {year}</source>
+            </trans-unit>
+            <trans-unit id="headline">
+                <source>New this week.</source>
+            </trans-unit>
+            <trans-unit id="intro">
+                <source>Here is what was published in the last {days} days.</source>
+            </trans-unit>
+            <trans-unit id="readMore">
+                <source>Read on</source>
+            </trans-unit>
+            <trans-unit id="reason">
+                <source>You are receiving this email because you subscribed to the weekly digest from {site}.</source>
+            </trans-unit>
+            <trans-unit id="unsubscribe">
+                <source>Unsubscribe</source>
+            </trans-unit>
+            <trans-unit id="viewInBrowser">
+                <source>View in your browser</source>
+            </trans-unit>
+            <trans-unit id="imprint">
+                <source>Legal notice</source>
+            </trans-unit>
+            <trans-unit id="privacy">
+                <source>Privacy policy</source>
+            </trans-unit>
+        </body>
+    </file>
+</xliff>
