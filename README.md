@@ -291,6 +291,7 @@ The pages that koh/structured-content publishes in the llms.txt (visible, public
 | Subject | `Woche 48: <first title>` / `Week 48: <first title>`, or the `subject` setting |
 | Body | HTML from `Resources/Private/Templates/Digest/Email.html` (a complete document), plus a plain-text part |
 | Links | every link to the site carries `utm_source=newsletter&utm_medium=email&utm_campaign=digest-<year>-kw<week>` |
+| Tracking | none by default; with `tracking` the post links go through Listmonk's click count and an open pixel is added (see [Settings](#settings)) |
 | Footer | reason for receiving it, `{{ UnsubscribeURL }}`, `{{ MessageURL }}`, sender, imprint and privacy policy |
 | Tags | `digest` |
 
@@ -357,6 +358,7 @@ All below `semanticDelivery.digest`, off by default:
 | `listmonk.baseUrl` | `''` | Listmonk URL, e.g. `http://listmonk.example.svc.cluster.local:9000` |
 | `listmonk.apiUser` | `''` | Listmonk API user; needs `campaigns:get` and `campaigns:manage` plus access to the lists, should not have `campaigns:send` |
 | `listmonk.templateId` | `0` | Listmonk campaign template id |
+| `tracking` | `false` | Post links end in `@TrackLink` and the HTML part closes with `{{ TrackView }}`, so Listmonk can count opens and clicks. Footer links and the plain-text part stay direct. Listmonk's privacy settings (`privacy.disable_tracking`, `privacy.individual_tracking`) decide whether a count is kept and whether it names the subscriber; say which in the privacy notice before turning this on |
 
 The API token is not a setting. With `moselwal/secret-resolver` installed it is the secret `listmonk_api_token` (secret broker, `LISTMONK_API_TOKEN_FILE`, or `/run/secrets/listmonk_api_token`); without it, the environment variable `LISTMONK_API_TOKEN`. It is sent as `Authorization: token <apiUser>:<token>` and never logged.
 

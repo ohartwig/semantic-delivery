@@ -167,6 +167,7 @@ final class NewsletterDigestCommand extends Command
                 senderIdentity: $configuration->senderIdentity,
                 imprintUrl: $this->pageUrl($site, $language, $configuration->imprintPageUid),
                 privacyUrl: $this->pageUrl($site, $language, $configuration->privacyPageUid),
+                tracking: $configuration->tracking,
             );
         }
 

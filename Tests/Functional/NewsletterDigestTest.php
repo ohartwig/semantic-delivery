@@ -172,6 +172,26 @@ final class NewsletterDigestTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function withTrackingThePostLinksAreTrackedAndTheFooterIsNot(): void
+    {
+        $items = $this->get(PublishedPagesDigestRepository::class)->findPublished(self::SITE, 0, $this->window(), [2], 10);
+        $issue = (new DigestComposer())->compose($this->window(), DigestComposerTest::edition(tracking: true), $items, '', 7);
+
+        $rendered = $this->get(FluidDigestRenderer::class)->render($issue);
+
+        // A bare `&` before @TrackLink: Listmonk redirects to exactly what
+        // precedes the suffix, and escapes the rewritten href itself.
+        self::assertStringContainsString('href="https://example.org/blog/released?utm_source=newsletter&utm_medium=email&utm_campaign=digest-2026-kw48@TrackLink"', $rendered->html);
+        self::assertStringNotContainsString('utm_campaign=digest-2026-kw48&amp;', $rendered->html);
+        self::assertSame(1, substr_count($rendered->html, '{{ TrackView }}'));
+        self::assertMatchesRegularExpression('/\{\{ TrackView \}\}\s*<\/body>/', $rendered->html);
+        self::assertStringContainsString('href="{{ UnsubscribeURL }}"', $rendered->html);
+        self::assertStringNotContainsString('impressum?utm_source=newsletter&utm_medium=email&utm_campaign=digest-2026-kw48@TrackLink', $rendered->html);
+        self::assertStringNotContainsString('TrackLink', $rendered->text);
+        self::assertStringNotContainsString('TrackView', $rendered->text);
+    }
+
+    #[Test]
     public function theCommandDryRunListsBothLanguagesWithoutCallingTheApi(): void
     {
         GeneralUtility::makeInstance(Context::class)->setAspect('date', new DateTimeAspect(new \DateTimeImmutable('@' . self::NOW)));

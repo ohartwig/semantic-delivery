@@ -12,6 +12,7 @@ semanticDelivery:
       enabled: true
   digest:
     enabled: false
+    tracking: false
     weekday: 5
     lookbackDays: 7
     maxItems: 10

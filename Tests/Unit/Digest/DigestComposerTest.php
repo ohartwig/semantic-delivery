@@ -36,7 +36,7 @@ final class DigestComposerTest extends TestCase
         );
     }
 
-    public static function edition(): DigestEdition
+    public static function edition(bool $tracking = false): DigestEdition
     {
         return new DigestEdition(
             languageId: 0,
@@ -49,6 +49,7 @@ final class DigestComposerTest extends TestCase
             senderIdentity: 'Example GmbH, Musterstraße 1, 12345 Musterstadt',
             imprintUrl: 'https://example.org/impressum',
             privacyUrl: 'https://example.org/datenschutz',
+            tracking: $tracking,
         );
     }
 

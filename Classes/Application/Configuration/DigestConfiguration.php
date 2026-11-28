@@ -44,6 +44,7 @@ final readonly class DigestConfiguration
         public array $topics = [],
         public array $topicProblems = [],
         public array $topicSubjectPatterns = [],
+        public bool $tracking = false,
     ) {}
 
     /**
@@ -73,6 +74,7 @@ final readonly class DigestConfiguration
             topics: $topics,
             topicProblems: $topicProblems,
             topicSubjectPatterns: self::parsePatterns($settings, 'topicSubject'),
+            tracking: (bool) ($settings['tracking'] ?? false),
         );
     }
 
