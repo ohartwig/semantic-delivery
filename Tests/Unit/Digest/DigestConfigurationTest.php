@@ -19,6 +19,7 @@ final class DigestConfigurationTest extends TestCase
         $configuration = DigestConfiguration::fromSettings($settings['semanticDelivery']['digest']);
 
         self::assertFalse($configuration->enabled);
+        self::assertFalse($configuration->tracking);
         self::assertSame(5, $configuration->weekday);
         self::assertSame(7, $configuration->lookbackDays);
         self::assertSame(10, $configuration->maxItems);

@@ -61,6 +61,13 @@ settings:
     default: false
     category: semanticDelivery.digest
 
+  semanticDelivery.digest.tracking:
+    label: 'Open and click tracking'
+    description: 'Marks the post links for Listmonk''s click count and places its open pixel; Listmonk''s privacy settings decide whether and how anything is counted. Say so in the privacy notice before turning it on'
+    type: bool
+    default: false
+    category: semanticDelivery.digest
+
   semanticDelivery.digest.weekday:
     label: 'Weekday'
     description: 'ISO weekday the digest runs on (1 = Monday … 7 = Sunday); on other days the command does nothing unless --force is given'

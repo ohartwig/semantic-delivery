@@ -16,6 +16,14 @@ use TYPO3\CMS\Core\View\ViewFactoryInterface;
  * Both parts carry Listmonk's own tags for the per-subscriber links. The
  * template receives them as variables ({listmonk.unsubscribeUrl}): written
  * literally, `{{ ... }}` would be read as Fluid inline syntax.
+ *
+ * With the edition's tracking on, the post links end in Listmonk's shorthand
+ * `@TrackLink` and the open pixel `{{ TrackView }}` closes the body. Only the
+ * post links: the footer's legal and account links stay direct. The tracked
+ * href is written with a bare `&`. Listmonk takes everything before
+ * `@TrackLink` as the URL it redirects to, so `&amp;` would end up in the
+ * redirect's query; Listmonk escapes the rewritten link itself. The plain-text
+ * part stays untracked.
  */
 final readonly class FluidDigestRenderer implements DigestRendererInterface
 {
@@ -24,6 +32,8 @@ final readonly class FluidDigestRenderer implements DigestRendererInterface
     public const array LISTMONK_TAGS = [
         'unsubscribeUrl' => '{{ UnsubscribeURL }}',
         'messageUrl' => '{{ MessageURL }}',
+        'trackView' => '{{ TrackView }}',
+        'trackLink' => '@TrackLink',
     ];
 
     public function __construct(

@@ -69,6 +69,7 @@ final readonly class DigestComposer
             senderIdentity: self::escapeTemplate($edition->senderIdentity),
             imprintUrl: $siteLink($edition->imprintUrl),
             privacyUrl: $siteLink($edition->privacyUrl),
+            tracking: $edition->tracking,
         );
 
         $pattern = '' !== $subjectPattern ? $subjectPattern : $copy($labels->subject, $labels->topicSubject);
