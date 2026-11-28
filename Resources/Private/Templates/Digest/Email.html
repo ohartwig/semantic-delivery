@@ -38,7 +38,8 @@
 </tr>
 
 <f:for each="{items}" as="item">
-<f:variable name="href"><f:if condition="{edition.tracking}"><f:then>{item.url -> f:format.raw()}{listmonk.trackLink}</f:then><f:else>{item.url}</f:else></f:if></f:variable>
+<f:comment>The children of f:variable are not escaped, so the untracked href is escaped explicitly; the tracked one keeps a bare &amp; for Listmonk (see FluidDigestRenderer).</f:comment>
+<f:variable name="href"><f:if condition="{edition.tracking}"><f:then>{item.url}{listmonk.trackLink}</f:then><f:else>{item.url -> f:format.htmlspecialchars()}</f:else></f:if></f:variable>
 <tr>
 <td style="padding:24px 0;border-top:1px solid #232738;">
 <p style="margin:0 0 8px 0;font-family:'JetBrains Mono',Menlo,Consolas,'Courier New',monospace;font-size:12px;line-height:18px;letter-spacing:0.12em;text-transform:uppercase;color:#6B7086;"><f:format.date format="d.m.Y" date="{item.publishedAt}" /></p>
