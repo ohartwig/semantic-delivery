@@ -3,6 +3,16 @@
 This package continues `moselwal/semantic-delivery` (last release 3.1.9) as
 `koh/semantic-delivery` with a fresh history. Releases from 3.2.0 on are listed here.
 
+## [3.5.0](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/compare/v3.4.0...v3.5.0) (2026-11-28)
+
+### :sparkles: Features
+
+* **digest:** optional open and click tracking through Listmonk ([a8d34ec](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/commit/a8d34ec1d819a8e8911d22a9c66f7353d2a20fec))
+
+### :bug: Fixes
+
+* **digest:** keep the untracked post links escaped ([644b17b](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/commit/644b17b4a9e4c96f9613e24568dc18d288f20910))
+
 ## [3.4.0](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/compare/v3.3.0...v3.4.0) (2026-11-27)
 
 ### :sparkles: Features
