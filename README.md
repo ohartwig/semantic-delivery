@@ -11,6 +11,7 @@ Schema.org enrichment and multi-channel content transformation for TYPO3. Delive
 - **Schema.org JSON-LD** — Automatic structured data enrichment for TYPO3 content
 - **Multi-Channel Transformation** — Optimized output for Website, AI Agent, Voice, and Social Media
 - **Platform Distributors** — Distributor classes for LinkedIn, X/Twitter, Instagram, Facebook, Bluesky, Medium and Dev.to (native APIs) and for Ayrshare, Buffer, webhooks and n8n; they post only when the caller passes the credentials (see [Distribution](#distribution))
+- **Distribution Feed** — Editors tick per page which targets (for now Google Business Profile) a page goes to; a public JSON feed per site lists those pages with text and UTM-tagged link per target, for the customer portal to post (see [Distribution Feed](#distribution-feed))
 - **Newsletter Digest** — Weekly digest of the published posts as draft campaigns in Listmonk, per language and optionally per topic (see [Newsletter Digest](#newsletter-digest))
 - **Podcast Episode Detection** — Automatic new-episode monitoring with multi-platform job creation
 - **Channel Detection** — Middleware-based automatic detection of requesting channel
@@ -54,6 +55,8 @@ Classes/
 |-------|------|-------------|
 | `tx_semanticdelivery_schema_type` | Select | Schema.org type override (auto-detect by default, grouped by Article / WebPage / Other family — see [Schema.org Generation](#schemaorg-generation)) |
 | `tx_semanticdelivery_channels` | CheckBox | Delivery channels (Website, AI Agent, Voice, Social Media) |
+| `tx_semanticdelivery_targets` | CheckBox | Distribution targets the page is handed to (see [Distribution Feed](#distribution-feed)) |
+| `tx_semanticdelivery_gbp_summary` | Text | Own text for the Google Business Profile post (max. 1,500 characters; empty = abstract, then description) |
 
 ## Schema.org Generation
 
@@ -262,6 +265,66 @@ if ($oauthService->isTokenExpired('linkedin', 'example')) {
 
 Tokens are encrypted at rest using AES-256-CBC with the TYPO3 encryption key.
 
+## Distribution Feed
+
+TYPO3 decides **what** goes to a platform and **with which text**; it does not post and holds no platform credentials. The posting is done by the customer portal, which holds the credentials and reads the feed below. Reasoning: the handbook decision record *blog-teasers-on-google-business-profile* (`engineering/decisions/` in the core handbook).
+
+### The tick
+
+The page field **Distribution targets** (`tx_semanticdelivery_targets`, Semantic Delivery tab) is the deliberate act: a page is handed to a target only when an editor ticks it. Publishing a page alone hands it nowhere. Each language record has its own ticks and texts, so a translation can go out on its own or not at all.
+
+Targets are a static list in `Application/Configuration/DistributionTargets.php`:
+
+| Key | Label | Own text field | Limit | utm_source | utm_medium | utm_campaign |
+|-----|-------|----------------|-------|------------|------------|--------------|
+| `google_business_profile` | Publish to Google Business Profile | `tx_semanticdelivery_gbp_summary` | 1,500 chars | `google` | `organic` | `gbp-post` |
+
+Adding a target is a code change: an entry there (`DistributionTarget::withDefaultCampaign()` gives `utm_source=<key>`, `utm_medium=social`, `utm_campaign=<key with dashes>`), a text column (`ext_tables.sql`, TCA, labels) and its UTM settings in the site set.
+
+The platform distributors (LinkedIn, Bluesky, …) above are a separate, older path; they become obsolete once the portal posts for those platforms too.
+
+### The feed
+
+`GET <site base>/distribution-feed.json` — off by default, switched on per site:
+
+```yaml
+# config/sites/<site>/settings.yaml
+semanticDelivery:
+  distributionFeed:
+    enabled: true
+    # Optional; an empty value falls back to the target's default — tagging cannot be switched off
+    targets:
+      google_business_profile:
+        utmSource: 'google'
+        utmMedium: 'organic'
+        utmCampaign: 'gbp-post'
+```
+
+Contract (version 1):
+
+```json
+{"version":1,"generated":"2026-12-02T14:00:00Z","site":"https://example.org/","posts":[
+ {"id":"<site identifier>:<pageUid>:<languageId>","pageUid":12,"language":"de",
+  "url":"https://example.org/blog/post","title":"…",
+  "imageUrl":"https://example.org/fileadmin/teaser.jpg","modified":"2026-11-24T16:00:00Z",
+  "targets":{"google_business_profile":{"summary":"…","linkUrl":"https://example.org/blog/post?utm_source=google&utm_medium=organic&utm_campaign=gbp-post&utm_content=blog-post"}}}
+]}
+```
+
+- **Which pages:** every page of the site, in every enabled site language, with at least one known target ticked, as an anonymous visitor sees it: not hidden, within starttime/endtime, no frontend-group restriction, no ancestor that restricts its subpages, not a link, shortcut, mount point, spacer, folder or recycler. Another language lists only pages translated into it, and only while the default-language page is visible too. No cap: only ticked pages are listed.
+- **`id`** is stable per page and language; **`pageUid`** is the default-language uid; **`language`** the two-letter ISO code of the site language; **`url`** the page URL without parameters.
+- **`summary`**: the page's own text for the target, else its abstract, else its description, cut at the last sentence end within the target's limit (at a word boundary with `…` if not even one sentence fits). A target without any text is left out.
+- **`linkUrl`**: the page URL with `utm_source`, `utm_medium`, `utm_campaign` and `utm_content=<page slug>`; existing query parameters and the fragment are kept.
+- **`imageUrl`**: absolute public URL of the page's first `media` image, else its social-media image (`og_image`), else `null`. The platform fetches it from there, so it must be reachable from the internet.
+- **`modified`**: the newest change time of the page record (and of its default-language page for a translation). Posts are sorted newest first.
+- **Withdrawal:** a post that disappears from the feed — unticked, hidden, expired, deleted — or a target that disappears from a post means the consumer **withdraws** it on that platform. A changed `modified` means update. Unknown target keys must be ignored by consumers.
+- `Content-Type: application/json`, `Cache-Control: public, max-age=300`, `ETag` (over the posts) with `304` on `If-None-Match`, `Last-Modified`. A database failure answers `503`, never an empty list, because an empty list reads as "withdraw everything".
+
+### Google Business Profile
+
+- The portal posts as a "what's new" post (topic `STANDARD`, "Learn more" button to `linkUrl`, `imageUrl` as photo). It needs Business Profile API access and the consent of a profile manager; both live in the portal, not here.
+- **Regulated industries** (tobacco, alcohol, pharmaceuticals, gambling, weapons, financial services and others): Google allows posts, but not about the products. For such a site the post is editorial only — an event, opening hours, a story without a product. The editor's tick is where that judgement is made; repeated rejections put the profile at risk, so no automation picks such posts.
+
 ## Newsletter Digest
 
 `semantic-delivery:newsletter-digest` creates the weekly digest of a site as **draft** campaigns in [Listmonk](https://listmonk.app), one per site language that has a list, plus one per [topic](#topic-editions) and language where topics are configured. It never schedules, tests or sends a campaign; that stays a person's decision in Listmonk.
@@ -372,6 +435,8 @@ The API token is not a setting. With `moselwal/secret-resolver` installed it is 
 | `semanticDelivery.schema.enabled` | bool | `true` | JSON-LD generation |
 | `semanticDelivery.schema.autoDetect` | bool | `true` | Auto-detect schema types |
 | `semanticDelivery.channels.socialMedia.enabled` | bool | `true` | Social media channel |
+| `semanticDelivery.distributionFeed.enabled` | bool | `false` | Serve `<site base>/distribution-feed.json` |
+| `semanticDelivery.distributionFeed.targets.<key>.utmSource` / `.utmMedium` / `.utmCampaign` | string | per target | UTM values of the target's links; empty = default |
 
 ## Development
 

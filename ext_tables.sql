@@ -59,5 +59,7 @@ CREATE TABLE tx_semanticdelivery_oauth_token (
 );
 
 CREATE TABLE pages (
-    tx_semanticdelivery_channels varchar(255) DEFAULT '' NOT NULL
+    tx_semanticdelivery_channels varchar(255) DEFAULT '' NOT NULL,
+    tx_semanticdelivery_targets varchar(255) DEFAULT '' NOT NULL,
+    tx_semanticdelivery_gbp_summary text
 );

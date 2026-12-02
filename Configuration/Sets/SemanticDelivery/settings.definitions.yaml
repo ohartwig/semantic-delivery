@@ -10,6 +10,9 @@ categories:
   semanticDelivery.digest:
     label: 'Newsletter digest'
     parent: semanticDelivery
+  semanticDelivery.distributionFeed:
+    label: 'Distribution feed'
+    parent: semanticDelivery
 
 settings:
   semanticDelivery.enabled:
@@ -171,3 +174,33 @@ settings:
     type: int
     default: 0
     category: semanticDelivery.digest
+
+  # Distribution feed: which pages editors handed to which target, read by the
+  # system that posts. No credentials belong here (AUD-026-F01).
+  semanticDelivery.distributionFeed.enabled:
+    label: 'Enable distribution feed'
+    description: 'Serve <site base>/distribution-feed.json: the pages ticked for a distribution target, with text and UTM-tagged link per target.'
+    type: bool
+    default: false
+    category: semanticDelivery.distributionFeed
+
+  semanticDelivery.distributionFeed.targets.google_business_profile.utmSource:
+    label: 'Google Business Profile: utm_source'
+    description: 'utm_source of the post link. Empty = google. Tagging cannot be switched off; utm_content is always the page slug.'
+    type: string
+    default: 'google'
+    category: semanticDelivery.distributionFeed
+
+  semanticDelivery.distributionFeed.targets.google_business_profile.utmMedium:
+    label: 'Google Business Profile: utm_medium'
+    description: 'utm_medium of the post link. Empty = organic.'
+    type: string
+    default: 'organic'
+    category: semanticDelivery.distributionFeed
+
+  semanticDelivery.distributionFeed.targets.google_business_profile.utmCampaign:
+    label: 'Google Business Profile: utm_campaign'
+    description: 'utm_campaign of the post link. Empty = gbp-post.'
+    type: string
+    default: 'gbp-post'
+    category: semanticDelivery.distributionFeed

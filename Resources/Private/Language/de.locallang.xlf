@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
+    <file source-language="en" target-language="de" datatype="plaintext" original="EXT:semantic_delivery/Resources/Private/Language/locallang.xlf" date="2026-12-02T00:00:00Z" product-name="semantic_delivery">
+        <body>
+            <trans-unit id="pages.tab">
+                <source>Semantic Delivery</source>
+                <target>Semantic Delivery</target>
+            </trans-unit>
+            <trans-unit id="pages.channels">
+                <source>Delivery Channels</source>
+                <target>Ausspielkanäle</target>
+            </trans-unit>
+            <trans-unit id="pages.targets">
+                <source>Distribution targets</source>
+                <target>Verteilungsziele</target>
+            </trans-unit>
+            <trans-unit id="pages.targets.description">
+                <source>Tick a target to hand this page to it. The page is then listed in the site's distribution feed, from which the customer portal posts it; untick it to withdraw the post. Nothing is posted from TYPO3 itself.</source>
+                <target>Ein Häkchen übergibt diese Seite an das Ziel. Sie erscheint dann im Verteilungs-Feed der Site, aus dem das Kundenportal sie veröffentlicht; ohne Häkchen wird der Beitrag zurückgezogen. TYPO3 selbst veröffentlicht nichts.</target>
+            </trans-unit>
+            <trans-unit id="pages.targets.google_business_profile">
+                <source>Publish to Google Business Profile</source>
+                <target>Auf Google-Unternehmensprofil veröffentlichen</target>
+            </trans-unit>
+            <trans-unit id="pages.gbp_summary">
+                <source>Google Business Profile text</source>
+                <target>Text für das Google-Unternehmensprofil</target>
+            </trans-unit>
+            <trans-unit id="pages.gbp_summary.description">
+                <source>Text of the post on the Google Business Profile, at most 1,500 characters. Empty = the page abstract, then the page description, cut at a sentence end. Nothing about products in regulated industries.</source>
+                <target>Text des Beitrags im Google-Unternehmensprofil, höchstens 1.500 Zeichen. Leer = Abstract der Seite, sonst Beschreibung der Seite, gekürzt am Satzende. In regulierten Branchen nichts über Produkte.</target>
+            </trans-unit>
+            <trans-unit id="preview.title">
+                <source>Content Preview</source>
+                <target>Inhaltsvorschau</target>
+            </trans-unit>
+            <trans-unit id="preview.channel">
+                <source>Channel</source>
+                <target>Kanal</target>
+            </trans-unit>
+            <trans-unit id="preview.content">
+                <source>Content</source>
+                <target>Inhalt</target>
+            </trans-unit>
+            <trans-unit id="preview.status">
+                <source>Status</source>
+                <target>Status</target>
+            </trans-unit>
+            <trans-unit id="preview.format">
+                <source>Format</source>
+                <target>Format</target>
+            </trans-unit>
+            <trans-unit id="preview.noContent">
+                <source>No channel content found for this page.</source>
+                <target>Für diese Seite gibt es keine Kanalinhalte.</target>
+            </trans-unit>
+            <trans-unit id="queue.title">
+                <source>Distribution Queue</source>
+                <target>Verteilungswarteschlange</target>
+            </trans-unit>
+            <trans-unit id="queue.distributor">
+                <source>Distributor</source>
+                <target>Verteiler</target>
+            </trans-unit>
+            <trans-unit id="queue.platform">
+                <source>Platform</source>
+                <target>Plattform</target>
+            </trans-unit>
+            <trans-unit id="queue.scheduled">
+                <source>Scheduled</source>
+                <target>Geplant</target>
+            </trans-unit>
+            <trans-unit id="queue.noJobs">
+                <source>No pending distribution jobs.</source>
+                <target>Keine ausstehenden Verteilungsaufträge.</target>
+            </trans-unit>
+            <trans-unit id="log.title">
+                <source>Distribution Log</source>
+                <target>Verteilungsprotokoll</target>
+            </trans-unit>
+            <trans-unit id="log.externalId">
+                <source>External ID</source>
+                <target>Externe ID</target>
+            </trans-unit>
+            <trans-unit id="log.externalUrl">
+                <source>External URL</source>
+                <target>Externe URL</target>
+            </trans-unit>
+            <trans-unit id="log.executedAt">
+                <source>Executed At</source>
+                <target>Ausgeführt am</target>
+            </trans-unit>
+            <trans-unit id="log.error">
+                <source>Error</source>
+                <target>Fehler</target>
+            </trans-unit>
+            <trans-unit id="log.noEntries">
+                <source>No distribution log entries found.</source>
+                <target>Keine Einträge im Verteilungsprotokoll.</target>
+            </trans-unit>
+            <trans-unit id="nav.preview">
+                <source>Preview</source>
+                <target>Vorschau</target>
+            </trans-unit>
+            <trans-unit id="nav.queue">
+                <source>Queue</source>
+                <target>Warteschlange</target>
+            </trans-unit>
+            <trans-unit id="nav.log">
+                <source>Log</source>
+                <target>Protokoll</target>
+            </trans-unit>
+            <trans-unit id="status.pending">
+                <source>Pending</source>
+                <target>Ausstehend</target>
+            </trans-unit>
+            <trans-unit id="status.completed">
+                <source>Completed</source>
+                <target>Abgeschlossen</target>
+            </trans-unit>
+            <trans-unit id="status.failed">
+                <source>Failed</source>
+                <target>Fehlgeschlagen</target>
+            </trans-unit>
+        </body>
+    </file>
+</xliff>

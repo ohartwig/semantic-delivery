@@ -29,3 +29,10 @@ semanticDelivery:
       baseUrl: ''
       apiUser: ''
       templateId: 0
+  distributionFeed:
+    enabled: false
+    targets:
+      google_business_profile:
+        utmSource: 'google'
+        utmMedium: 'organic'
+        utmCampaign: 'gbp-post'
