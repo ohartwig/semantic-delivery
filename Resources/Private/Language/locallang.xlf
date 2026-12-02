@@ -8,6 +8,21 @@
             <trans-unit id="pages.channels">
                 <source>Delivery Channels</source>
             </trans-unit>
+            <trans-unit id="pages.targets">
+                <source>Distribution targets</source>
+            </trans-unit>
+            <trans-unit id="pages.targets.description">
+                <source>Tick a target to hand this page to it. The page is then listed in the site's distribution feed, from which the customer portal posts it; untick it to withdraw the post. Nothing is posted from TYPO3 itself.</source>
+            </trans-unit>
+            <trans-unit id="pages.targets.google_business_profile">
+                <source>Publish to Google Business Profile</source>
+            </trans-unit>
+            <trans-unit id="pages.gbp_summary">
+                <source>Google Business Profile text</source>
+            </trans-unit>
+            <trans-unit id="pages.gbp_summary.description">
+                <source>Text of the post on the Google Business Profile, at most 1,500 characters. Empty = the page abstract, then the page description, cut at a sentence end. Nothing about products in regulated industries.</source>
+            </trans-unit>
             <trans-unit id="preview.title">
                 <source>Content Preview</source>
             </trans-unit>

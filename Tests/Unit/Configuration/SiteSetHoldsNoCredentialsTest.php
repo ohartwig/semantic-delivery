@@ -78,4 +78,25 @@ final class SiteSetHoldsNoCredentialsTest extends TestCase
             }
         }
     }
+
+    /**
+     * The distribution feed hands pages to a system that posts and holds the
+     * platform credentials itself. Its settings say what to list and how to
+     * tag links — nothing that could authenticate anywhere.
+     */
+    #[Test]
+    public function theDistributionFeedSettingsHoldNoCredentials(): void
+    {
+        $definitions = Yaml::parseFile(self::SET_DIRECTORY . '/settings.definitions.yaml');
+
+        $feedKeys = \array_filter(
+            \array_map('strval', \array_keys($definitions['settings'] ?? [])),
+            static fn(string $key): bool => \str_starts_with($key, 'semanticDelivery.distributionFeed.'),
+        );
+
+        self::assertNotSame([], $feedKeys);
+        foreach ($feedKeys as $key) {
+            self::assertDoesNotMatchRegularExpression('/token|secret|password|apikey|api_key|credential|client/i', $key);
+        }
+    }
 }

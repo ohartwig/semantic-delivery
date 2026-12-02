@@ -12,6 +12,15 @@ return [
                 'typo3/cms-frontend/site',
             ],
         ],
+        'koh/semantic-delivery-distribution-feed' => [
+            'target' => Koh\SemanticDelivery\Presentation\Middleware\DistributionFeedMiddleware::class,
+            'before' => [
+                'typo3/cms-frontend/page-resolver',
+            ],
+            'after' => [
+                'typo3/cms-frontend/site',
+            ],
+        ],
         'koh/semantic-delivery-markdown-negotiation' => [
             'target' => Koh\SemanticDelivery\Presentation\Middleware\MarkdownNegotiationMiddleware::class,
             'before' => [
