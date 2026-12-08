@@ -3,6 +3,16 @@
 This package continues `moselwal/semantic-delivery` (last release 3.1.9) as
 `koh/semantic-delivery` with a fresh history. Releases from 3.2.0 on are listed here.
 
+## [3.7.0](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/compare/v3.6.0...v3.7.0) (2026-12-08)
+
+### :sparkles: Features
+
+* **markdown:** advertise the Markdown alternate, honour Accept quality, send Content-Signal ([ecef0e7](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/commit/ecef0e769c66133ace19c5e8c49246dee606aea7))
+
+### :repeat: Chores
+
+* **deps:** update lefthook hook images ([814211e](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/commit/814211ed21be7685704f8b67705c29708fde1aab))
+
 ## [3.6.0](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/compare/v3.5.0...v3.6.0) (2026-12-02)
 
 ### :sparkles: Features
