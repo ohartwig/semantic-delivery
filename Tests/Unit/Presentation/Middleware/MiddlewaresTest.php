@@ -25,12 +25,15 @@ final class MiddlewaresTest extends TestCase
 {
     private ?ServerRequestInterface $handled = null;
 
-    private function site(bool $enabled = true): Site
+    /**
+     * @param array<string, mixed> $settings
+     */
+    private function site(bool $enabled = true, array $settings = []): Site
     {
         return new Site('blog', 1, [
             'base' => 'https://blog.example/',
             'websiteTitle' => 'The Blog',
-            'settings' => ['semanticDelivery' => ['enabled' => $enabled]],
+            'settings' => ['semanticDelivery' => ['enabled' => $enabled] + $settings],
         ]);
     }
 
@@ -261,5 +264,100 @@ final class MiddlewaresTest extends TestCase
         );
 
         self::assertSame('public, max-age=3600', $response->getHeaderLine('Cache-Control'));
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function acceptHeaders(): iterable
+    {
+        yield 'markdown only' => ['text/markdown', true];
+        yield 'markdown before html' => ['text/markdown, text/html;q=0.9', true];
+        yield 'tie goes to markdown' => ['text/html, text/markdown', true];
+        yield 'markdown with wildcard' => ['text/markdown, */*;q=0.1', true];
+        yield 'q=0 refuses markdown' => ['text/markdown;q=0, text/html', false];
+        yield 'q=0.0 refuses markdown alone' => ['text/markdown; q=0.0', false];
+        yield 'html preferred' => ['text/html, text/markdown;q=0.5', false];
+        yield 'specific html beats wildcard' => ['text/html;q=0.2, */*, text/markdown;q=0.5', true];
+        yield 'wildcard preferred' => ['*/*, text/markdown;q=0.5', false];
+        yield 'text wildcard preferred' => ['text/*;q=0.8, text/markdown;q=0.5', false];
+        yield 'case insensitive' => ['Text/Markdown;Q=0.9, text/html;q=0.8', true];
+        yield 'invalid q is zero' => ['text/markdown;q=2', false];
+        yield 'browser default' => ['text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', false];
+        yield 'empty' => ['', false];
+        yield 'markdown variant parameter' => ['text/markdown;variant=CommonMark', true];
+    }
+
+    #[Test]
+    #[DataProvider('acceptHeaders')]
+    public function negotiatesMarkdownByQuality(string $accept, bool $expected): void
+    {
+        self::assertSame($expected, MarkdownNegotiationMiddleware::prefersMarkdown($accept));
+    }
+
+    #[Test]
+    public function markdownWithQualityZeroIsAnsweredWithHtml(): void
+    {
+        $request = $this->markdownRequest()->withHeader('Accept', 'text/markdown;q=0, text/html');
+
+        $response = $this->markdown()->process($request, $this->handler(new Response(200, ['Content-Type' => 'text/html'], '<p>x</p>')));
+
+        self::assertSame('<p>x</p>', (string) $response->getBody());
+    }
+
+    #[Test]
+    public function htmlPagesLinkToTheirMarkdownAlternate(): void
+    {
+        $request = $this->markdownRequest()->withHeader('Accept', 'text/html');
+
+        $response = $this->markdown()->process($request, $this->handler(new Response(200, ['Content-Type' => 'text/html; charset=utf-8'], '<p>x</p>')));
+
+        self::assertSame(['<https://blog.example/hello>; rel="alternate"; type="text/markdown"'], $response->getHeader('Link'));
+    }
+
+    #[Test]
+    public function noMarkdownAlternateWithoutARendition(): void
+    {
+        $html = new Response(200, ['Content-Type' => 'text/html'], '<p>x</p>');
+        $request = $this->markdownRequest()->withHeader('Accept', 'text/html');
+
+        $cases = [
+            'disabled' => $this->markdownRequest(false)->withHeader('Accept', 'text/html'),
+            'no page' => $request->withoutAttribute('frontend.page.information'),
+            'no site' => $request->withoutAttribute('site'),
+        ];
+        foreach ($cases as $case => $caseRequest) {
+            self::assertSame([], $this->markdown()->process($caseRequest, $this->handler($html))->getHeader('Link'), $case);
+        }
+
+        foreach ([new Response(404, ['Content-Type' => 'text/html'], 'x'), new Response(200, ['Content-Type' => 'application/xml'], 'x')] as $other) {
+            self::assertSame([], $this->markdown()->process($request, $this->handler($other))->getHeader('Link'));
+        }
+    }
+
+    #[Test]
+    public function markdownCarriesTheConfiguredContentSignal(): void
+    {
+        $request = $this->markdownRequest()->withAttribute('site', $this->site(true, ['contentSignal' => 'ai-train=no, search=yes, ai-input=yes']));
+
+        $response = $this->markdown()->process($request, $this->handler(new Response(200, ['Content-Type' => 'text/html'], 'x')));
+
+        self::assertSame('ai-train=no, search=yes, ai-input=yes', $response->getHeaderLine('Content-Signal'));
+    }
+
+    #[Test]
+    public function noContentSignalWithoutPolicy(): void
+    {
+        $response = $this->markdown()->process($this->markdownRequest(), $this->handler(new Response(200, ['Content-Type' => 'text/html'], 'x')));
+
+        self::assertFalse($response->hasHeader('Content-Signal'));
+    }
+
+    #[Test]
+    public function contentSignalPolicyIsNormalised(): void
+    {
+        self::assertSame('search=yes, ai-train=no', MarkdownNegotiationMiddleware::contentSignal(' Search=YES, ai-train = no, foo=yes, ai-input=maybe'));
+        self::assertSame('', MarkdownNegotiationMiddleware::contentSignal(''));
+        self::assertSame('', MarkdownNegotiationMiddleware::contentSignal(null));
     }
 }
