@@ -19,9 +19,22 @@ use TYPO3\CMS\Frontend\Page\PageInformation;
 /**
  * Supports Accept: text/markdown content negotiation.
  * Returns page content as Markdown instead of HTML when requested.
+ *
+ * An HTML page that has a Markdown rendition says so with
+ * `Link: <url>; rel="alternate"; type="text/markdown"` (RFC 8288, the
+ * discovery hint llms.txt asks for), and a Markdown answer carries the site's
+ * `Content-Signal` policy when one is configured.
  */
 final class MarkdownNegotiationMiddleware implements MiddlewareInterface
 {
+    private const string MARKDOWN = 'text/markdown';
+
+    /**
+     * Content-Signal keys (https://contentsignals.org). Unknown keys and
+     * values other than yes/no are dropped rather than passed on.
+     */
+    private const array CONTENT_SIGNAL_KEYS = ['search', 'ai-input', 'ai-train'];
+
     public function __construct(
         private readonly ConnectionPool $connectionPool,
         private readonly Context $context,
@@ -29,11 +42,10 @@ final class MarkdownNegotiationMiddleware implements MiddlewareInterface
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        $accept = $request->getHeaderLine('Accept');
-        $wantsMarkdown = str_contains($accept, 'text/markdown');
+        if (!self::prefersMarkdown($request->getHeaderLine('Accept'))) {
+            $response = $handler->handle($request)->withAddedHeader('Vary', 'Accept');
 
-        if (!$wantsMarkdown) {
-            return $handler->handle($request)->withAddedHeader('Vary', 'Accept');
+            return $this->withMarkdownAlternate($request, $response);
         }
 
         $site = $request->getAttribute('site');
@@ -83,12 +95,120 @@ final class MarkdownNegotiationMiddleware implements MiddlewareInterface
             ? 'private, no-store, max-age=0'
             : 'public, max-age=3600';
 
-        return new HtmlResponse($markdown, 200, [
+        $headers = [
             'Content-Type' => 'text/markdown; charset=utf-8',
             'X-Markdown-Tokens' => (string) $tokenCount,
             'Vary' => 'Accept, Cookie',
             'Cache-Control' => $cacheControl,
-        ]);
+        ];
+
+        $contentSignal = self::contentSignal($settings->get('semanticDelivery.contentSignal', ''));
+        if ('' !== $contentSignal) {
+            $headers['Content-Signal'] = $contentSignal;
+        }
+
+        return new HtmlResponse($markdown, 200, $headers);
+    }
+
+    /**
+     * Whether the client prefers Markdown over HTML (RFC 9110 §12.5.1).
+     *
+     * Only an explicit `text/markdown` range selects it — `*\/*` or `text/*`
+     * do not, since every browser sends those. A quality of 0 means "not
+     * acceptable" and never selects it; a lower quality than the client gives
+     * HTML (directly or through a wildcard) loses to HTML. A tie goes to
+     * Markdown: a client that names it explicitly asked for it.
+     */
+    public static function prefersMarkdown(string $accept): bool
+    {
+        $markdown = null;
+        $html = 0.0;
+        $htmlSpecificity = -1;
+
+        foreach (explode(',', $accept) as $range) {
+            $parts = explode(';', $range);
+            $mediaRange = strtolower(trim(array_shift($parts)));
+            if ('' === $mediaRange) {
+                continue;
+            }
+
+            $quality = 1.0;
+            foreach ($parts as $parameter) {
+                [$name, $value] = array_pad(explode('=', $parameter, 2), 2, '');
+                if ('q' === strtolower(trim($name))) {
+                    $value = trim($value);
+                    $quality = 1 === preg_match('/^(?:0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$/', $value) ? (float) $value : 0.0;
+                }
+            }
+
+            if (self::MARKDOWN === $mediaRange) {
+                $markdown = max($markdown ?? 0.0, $quality);
+
+                continue;
+            }
+
+            // The most specific range that matches text/html decides its
+            // quality (RFC 9110 §12.5.1).
+            $specificity = match ($mediaRange) {
+                'text/html' => 2,
+                'text/*' => 1,
+                '*/*' => 0,
+                default => -1,
+            };
+            if ($specificity > $htmlSpecificity) {
+                $htmlSpecificity = $specificity;
+                $html = $quality;
+            } elseif ($specificity === $htmlSpecificity && $specificity >= 0) {
+                $html = max($html, $quality);
+            }
+        }
+
+        return null !== $markdown && $markdown > 0.0 && $markdown >= $html;
+    }
+
+    /**
+     * Normalises a configured Content-Signal policy, e.g.
+     * `search=yes, ai-input=yes, ai-train=no`. Returns '' when nothing valid
+     * is configured, in which case no header is sent.
+     */
+    public static function contentSignal(mixed $configured): string
+    {
+        if (!is_string($configured)) {
+            return '';
+        }
+
+        $signals = [];
+        foreach (explode(',', $configured) as $pair) {
+            [$key, $value] = array_pad(explode('=', $pair, 2), 2, '');
+            $key = strtolower(trim($key));
+            $value = strtolower(trim($value));
+            if (in_array($key, self::CONTENT_SIGNAL_KEYS, true) && in_array($value, ['yes', 'no'], true)) {
+                $signals[$key] = $key . '=' . $value;
+            }
+        }
+
+        return implode(', ', $signals);
+    }
+
+    /**
+     * Points an HTML page at its Markdown rendition. The rendition lives at
+     * the same URL and is chosen by Accept, so the link target is the
+     * requested URL itself. Only pages this middleware would convert get it:
+     * a 200 HTML page on a site with Semantic Delivery enabled.
+     */
+    private function withMarkdownAlternate(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        $site = $request->getAttribute('site');
+        if (!$site instanceof Site || !(bool) $site->getSettings()->get('semanticDelivery.enabled', false)) {
+            return $response;
+        }
+        if (!$this->isHtmlPageResponse($response) || !$request->getAttribute('frontend.page.information') instanceof PageInformation) {
+            return $response;
+        }
+
+        $target = (string) $request->getUri()->withFragment('')->withUserInfo('');
+
+        return $response->withAddedHeader('Link', '<' . $target . '>; rel="alternate"; type="' . self::MARKDOWN . '"');
     }
 
     private function isHtmlPageResponse(ResponseInterface $response): bool
