@@ -8,10 +8,12 @@ use GuzzleHttp\Psr7\Response;
 use GuzzleHttp\Psr7\ServerRequest;
 use Koh\SemanticDelivery\Presentation\Middleware\ChannelDetectionMiddleware;
 use Koh\SemanticDelivery\Presentation\Middleware\MarkdownNegotiationMiddleware;
+use Koh\StructuredContent\Presentation\Event\MarkdownFrontMatterEvent;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -110,14 +112,35 @@ final class MiddlewaresTest extends TestCase
 
     // --- MarkdownNegotiationMiddleware ---
 
-    private function markdown(?Context $context = null): MarkdownNegotiationMiddleware
+    private function markdown(?Context $context = null, ?EventDispatcherInterface $eventDispatcher = null): MarkdownNegotiationMiddleware
     {
-        return new MarkdownNegotiationMiddleware($this->createStub(ConnectionPool::class), $context ?? $this->createStub(Context::class));
+        return new MarkdownNegotiationMiddleware($this->createStub(ConnectionPool::class), $context ?? $this->createStub(Context::class), $eventDispatcher);
+    }
+
+    /**
+     * @param \Closure(MarkdownFrontMatterEvent): void $listener
+     */
+    private function dispatcher(\Closure $listener): EventDispatcherInterface
+    {
+        return new class ($listener) implements EventDispatcherInterface {
+            /** @param \Closure(MarkdownFrontMatterEvent): void $listener */
+            public function __construct(private readonly \Closure $listener) {}
+
+            public function dispatch(object $event): object
+            {
+                if ($event instanceof MarkdownFrontMatterEvent) {
+                    ($this->listener)($event);
+                }
+
+                return $event;
+            }
+        };
     }
 
     private function markdownRequest(bool $enabled = true): ServerRequestInterface
     {
         $page = new PageInformation();
+        $page->setId(42);
         $page->setPageRecord(['title' => 'Hello', 'description' => 'A page', 'slug' => '/hello']);
 
         return (new ServerRequest('GET', 'https://blog.example/hello'))
@@ -359,5 +382,34 @@ final class MiddlewaresTest extends TestCase
         self::assertSame('search=yes, ai-train=no', MarkdownNegotiationMiddleware::contentSignal(' Search=YES, ai-train = no, foo=yes, ai-input=maybe'));
         self::assertSame('', MarkdownNegotiationMiddleware::contentSignal(''));
         self::assertSame('', MarkdownNegotiationMiddleware::contentSignal(null));
+    }
+
+    #[Test]
+    public function frontMatterFromListenersPrecedesTheMarkdown(): void
+    {
+        $seen = null;
+        $dispatcher = $this->dispatcher(static function (MarkdownFrontMatterEvent $event) use (&$seen): void {
+            $seen = [$event->getPageId(), $event->getLanguageId(), $event->getSite()->getIdentifier()];
+            $event->set('agent', ['method' => 'GET']);
+        });
+        $html = new Response(200, ['Content-Type' => 'text/html'], '<p>x</p>');
+
+        $response = $this->markdown(null, $dispatcher)->process($this->markdownRequest(), $this->handler($html));
+        $body = (string) $response->getBody();
+
+        self::assertStringStartsWith("---\nagent:\n  method: GET\n---\n\n# Hello\n", $body);
+        self::assertSame([42, 0, 'blog'], $seen);
+        self::assertSame((string) (int) ceil(strlen($body) / 4), $response->getHeaderLine('X-Markdown-Tokens'));
+    }
+
+    #[Test]
+    public function withoutFrontMatterTheMarkdownStartsWithTheTitle(): void
+    {
+        $dispatcher = $this->dispatcher(static function (MarkdownFrontMatterEvent $event): void {});
+        $html = new Response(200, ['Content-Type' => 'text/html'], '<p>x</p>');
+
+        $response = $this->markdown(null, $dispatcher)->process($this->markdownRequest(), $this->handler($html));
+
+        self::assertStringStartsWith('# Hello', (string) $response->getBody());
     }
 }
