@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Koh\SemanticDelivery\Presentation\Middleware;
 
+use Koh\StructuredContent\Presentation\Event\MarkdownFrontMatterEvent;
+use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -14,6 +16,7 @@ use TYPO3\CMS\Core\Database\Query\Restriction\FrontendRestrictionContainer;
 use TYPO3\CMS\Core\Http\HtmlResponse;
 use TYPO3\CMS\Core\Routing\PageArguments;
 use TYPO3\CMS\Core\Site\Entity\Site;
+use TYPO3\CMS\Core\Site\Entity\SiteLanguage;
 use TYPO3\CMS\Frontend\Page\PageInformation;
 
 /**
@@ -24,6 +27,10 @@ use TYPO3\CMS\Frontend\Page\PageInformation;
  * `Link: <url>; rel="alternate"; type="text/markdown"` (RFC 8288, the
  * discovery hint llms.txt asks for), and a Markdown answer carries the site's
  * `Content-Signal` policy when one is configured.
+ *
+ * The rendition starts with the front matter other extensions add through
+ * koh/structured-content's MarkdownFrontMatterEvent, the same event its own
+ * Markdown answer dispatches, so a listener reaches both renditions.
  */
 final class MarkdownNegotiationMiddleware implements MiddlewareInterface
 {
@@ -38,6 +45,7 @@ final class MarkdownNegotiationMiddleware implements MiddlewareInterface
     public function __construct(
         private readonly ConnectionPool $connectionPool,
         private readonly Context $context,
+        private readonly ?EventDispatcherInterface $eventDispatcher = null,
     ) {}
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
@@ -81,7 +89,8 @@ final class MarkdownNegotiationMiddleware implements MiddlewareInterface
         $pageData = $pageInformation->getPageRecord();
         $contentElements = $this->getContentElements($request);
 
-        $markdown = $this->renderMarkdown($pageData, $contentElements, $site);
+        $markdown = $this->frontMatter($request, $site, $pageInformation->getId())
+            . $this->renderMarkdown($pageData, $contentElements, $site);
         $tokenCount = (int) ceil(strlen($markdown) / 4);
 
         // Cache-Control depends on whether any FrontendGroupRestriction-
@@ -209,6 +218,22 @@ final class MarkdownNegotiationMiddleware implements MiddlewareInterface
         $target = (string) $request->getUri()->withFragment('')->withUserInfo('');
 
         return $response->withAddedHeader('Link', '<' . $target . '>; rel="alternate"; type="' . self::MARKDOWN . '"');
+    }
+
+    /**
+     * The YAML front matter listeners add, or '' when there is none.
+     */
+    private function frontMatter(ServerRequestInterface $request, Site $site, int $pageId): string
+    {
+        if (null === $this->eventDispatcher) {
+            return '';
+        }
+
+        $language = $request->getAttribute('language');
+        $event = new MarkdownFrontMatterEvent($request, $site, $pageId, $language instanceof SiteLanguage ? $language->getLanguageId() : 0);
+        $this->eventDispatcher->dispatch($event);
+
+        return $event->render();
     }
 
     private function isHtmlPageResponse(ResponseInterface $response): bool
