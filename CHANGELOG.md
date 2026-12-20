@@ -3,6 +3,21 @@
 This package continues `moselwal/semantic-delivery` (last release 3.1.9) as
 `koh/semantic-delivery` with a fresh history. Releases from 3.2.0 on are listed here.
 
+## [3.8.0](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/compare/v3.7.0...v3.8.0) (2026-12-20)
+
+### :sparkles: Features
+
+* dispatch MarkdownFrontMatterEvent for Markdown renditions ([6e715a2](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/commit/6e715a21583d35b95a2374d92a780291fa0dd789))
+
+### :repeat: Continuous Integrations
+
+* GitHub token for the mirror from OpenBao ([376d26d](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/commit/376d26d09f42c763d82faf44c9bf7b83319bbd53))
+
+### :repeat: Chores
+
+* **deps:** update lefthook hook images ([bff5131](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/commit/bff513109ce3e18ffc7b4873cdc2023400cb5707))
+* **deps:** update dependency registry.ole-hartwig.eu/devops/images/franken-php/ci to v3.4.77-8.5 ([a2a6dc2](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/commit/a2a6dc202e73b05be92ecf92a8b8cf09d41c46f5))
+
 ## [3.7.0](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/compare/v3.6.0...v3.7.0) (2026-12-08)
 
 ### :sparkles: Features
