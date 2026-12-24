@@ -72,14 +72,14 @@ final class DevToDistributor implements DistributorInterface
             $response = $this->requestFactory->request(
                 self::API_BASE . '/articles',
                 'POST',
-                [
+                OutboundOptions::with([
                     'headers' => [
                         'Content-Type' => 'application/json',
                         'api-key' => $apiKey,
                         'Accept' => 'application/json',
                     ],
                     'body' => json_encode(['article' => $article], JSON_THROW_ON_ERROR),
-                ],
+                ]),
             );
 
             $statusCode = $response->getStatusCode();

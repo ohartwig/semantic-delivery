@@ -43,7 +43,7 @@
                                 <td>{job.externalId}</td>
                                 <td>
                                     <f:if condition="{job.externalUrl}">
-                                        <a href="{job.externalUrl}" target="_blank">{job.externalUrl}</a>
+                                        <a href="{job.externalUrl}" target="_blank" rel="noopener noreferrer">{job.externalUrl}</a>
                                     </f:if>
                                 </td>
                                 <td><f:format.date format="Y-m-d H:i">{job.executedAt}</f:format.date></td>

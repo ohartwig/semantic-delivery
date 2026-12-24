@@ -72,7 +72,7 @@ final class FacebookDistributor implements DistributorInterface
         $response = $this->requestFactory->request(
             self::GRAPH_API_BASE . '/' . self::GRAPH_API_VERSION . '/' . $pageId . '/feed',
             'POST',
-            ['form_params' => $params],
+            OutboundOptions::with(['form_params' => $params]),
         );
 
         return $this->parseResponse($response, $pageId);
@@ -83,13 +83,13 @@ final class FacebookDistributor implements DistributorInterface
         $response = $this->requestFactory->request(
             self::GRAPH_API_BASE . '/' . self::GRAPH_API_VERSION . '/' . $pageId . '/photos',
             'POST',
-            [
+            OutboundOptions::with([
                 'form_params' => [
                     'url' => $imageUrl,
                     'caption' => $message,
                     'access_token' => $token,
                 ],
-            ],
+            ]),
         );
 
         return $this->parseResponse($response, $pageId);

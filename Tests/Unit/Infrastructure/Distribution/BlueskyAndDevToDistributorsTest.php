@@ -60,19 +60,32 @@ final class BlueskyAndDevToDistributorsTest extends TestCase
     }
 
     #[Test]
-    public function blueskyOmitsFacetsWithoutLinksAndUsesCustomService(): void
+    public function blueskyOmitsFacetsWithoutLinks(): void
     {
         $d = new BlueskyDistributor(
             $this->factoryReplaying([$this->reply(200, self::SESSION), $this->reply(200, ['uri' => 'at://x/y/k'])]),
             new NullLogger(),
         );
 
-        $d->distribute(new ChannelContent('c', 'plain'), 'bluesky', ['handle' => 'h', 'appPassword' => 'p', 'service' => 'https://pds.example']);
+        $d->distribute(new ChannelContent('c', 'plain'), 'bluesky', ['handle' => 'h', 'appPassword' => 'p']);
 
-        self::assertStringStartsWith('https://pds.example/', $this->requests[0]['uri']);
+        self::assertStringStartsWith('https://bsky.social/', $this->requests[0]['uri']);
         $record = $this->sentJson(1)['record'];
         self::assertArrayNotHasKey('facets', $record);
         self::assertSame(['de'], $record['langs']);
+    }
+
+    #[Test]
+    public function blueskySendsTheAppPasswordNowhereElse(): void
+    {
+        $d = new BlueskyDistributor($this->factoryReplaying([]), new NullLogger());
+
+        foreach (['http://attacker.example', 'https://pds.example', 'https://bsky.social.example', ''] as $service) {
+            $result = $d->distribute(new ChannelContent('c', 'x'), 'bluesky', ['handle' => 'h', 'appPassword' => 'p', 'service' => $service]);
+
+            self::assertFalse($result->success);
+        }
+        self::assertSame([], $this->requests);
     }
 
     #[Test]

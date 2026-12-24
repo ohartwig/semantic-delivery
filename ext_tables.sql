@@ -36,28 +36,6 @@ CREATE TABLE tx_semanticdelivery_distribution_job (
     KEY idx_scheduled (scheduled_at)
 );
 
-CREATE TABLE tx_semanticdelivery_oauth_token (
-    uid int(11) unsigned NOT NULL AUTO_INCREMENT,
-    pid int(11) unsigned DEFAULT '0' NOT NULL,
-    tstamp int(11) unsigned DEFAULT '0' NOT NULL,
-    crdate int(11) unsigned DEFAULT '0' NOT NULL,
-    platform varchar(50) DEFAULT '' NOT NULL,
-    site_identifier varchar(100) DEFAULT '' NOT NULL,
-    access_token text,
-    refresh_token text,
-    key_version tinyint(3) unsigned DEFAULT '1' NOT NULL,
-    token_type varchar(50) DEFAULT 'bearer' NOT NULL,
-    expires_at int(11) unsigned DEFAULT '0' NOT NULL,
-    scope varchar(500) DEFAULT '' NOT NULL,
-    account_id varchar(255) DEFAULT '' NOT NULL,
-    account_name varchar(255) DEFAULT '' NOT NULL,
-    metadata text,
-
-    PRIMARY KEY (uid),
-    UNIQUE KEY idx_platform_site (platform, site_identifier),
-    KEY idx_expires (expires_at)
-);
-
 CREATE TABLE pages (
     tx_semanticdelivery_channels varchar(255) DEFAULT '' NOT NULL,
     tx_semanticdelivery_targets varchar(255) DEFAULT '' NOT NULL,

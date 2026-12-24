@@ -22,13 +22,6 @@ settings:
     default: true
     category: semanticDelivery.general
 
-  semanticDelivery.apiBasePath:
-    label: 'API Base Path'
-    description: 'Base path for the Semantic Delivery API endpoints'
-    type: string
-    default: '/_semantic-delivery/api'
-    category: semanticDelivery.general
-
   semanticDelivery.contentSignal:
     label: 'Content-Signal policy'
     description: 'Sent as the Content-Signal header on Markdown responses, e.g. "search=yes, ai-input=yes, ai-train=no" (https://contentsignals.org). Keys search, ai-input and ai-train with yes/no; anything else is ignored. Empty sends no header. Keep it in line with the Content-Signal line in robots.txt'

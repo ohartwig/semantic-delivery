@@ -4,19 +4,19 @@
 [![PHP 8.3+](https://img.shields.io/badge/PHP-8.3%2B-blue.svg)](https://php.net/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-Schema.org enrichment and multi-channel content transformation for TYPO3. Delivers structured content across Website, AI Agent, Voice, and Social Media channels with automated distribution to external platforms.
+Distribution of TYPO3 content to other platforms: a feed the customer portal posts from, newsletter drafts, and a job queue for podcast episodes.
+
+Schema.org JSON-LD, the Markdown rendition of pages and `llms.txt` are in [`koh/structured-content`](https://packagist.org/packages/koh/structured-content).
 
 ## Features
 
-- **Schema.org JSON-LD** — Automatic structured data enrichment for TYPO3 content
-- **Multi-Channel Transformation** — Optimized output for Website, AI Agent, Voice, and Social Media
-- **Platform Distributors** — Distributor classes for LinkedIn, X/Twitter, Instagram, Facebook, Bluesky, Medium and Dev.to (native APIs) and for Ayrshare, Buffer, webhooks and n8n; they post only when the caller passes the credentials (see [Distribution](#distribution))
+- **Platform Distributors** — Distributor classes for LinkedIn, X/Twitter, Instagram, Facebook, Bluesky and Dev.to (native APIs) and for Ayrshare, Buffer, Late.dev, webhooks and n8n; they post only when the caller passes the credentials (see [Distribution](#distribution))
 - **Distribution Feed** — Editors tick per page which targets (for now Google Business Profile) a page goes to; a public JSON feed per site lists those pages with text and UTM-tagged link per target, for the customer portal to post (see [Distribution Feed](#distribution-feed))
 - **Newsletter Digest** — Weekly digest of the published posts as draft campaigns in Listmonk, per language and optionally per topic (see [Newsletter Digest](#newsletter-digest))
-- **Podcast Episode Detection** — Automatic new-episode monitoring with multi-platform job creation
-- **Channel Detection** — Middleware-based automatic detection of requesting channel
-- **OAuth Token Management** — Encrypted per-platform token storage with refresh support
-- **Schema Caching** — Performance-optimized schema generation with TYPO3 caching
+- **Podcast Episode Detection** — New episodes become distribution jobs
+- **Markdown headers** — `Link: rel="alternate"` to the Markdown rendition `koh/structured-content` answers, and the site's `Content-Signal` policy on it
+- **Channel Renditions** — When `koh/structured-content` enriches a page, its content is stored as website, AI agent, voice and social media text and shown in the backend module's preview
+- **Channel Detection** — Middleware that sets the request attribute `semantic-delivery.channel` from the header `X-Semantic-Channel`, the query parameter `_channel` or `Accept`, for other extensions to read
 - **DDD 4-Layer Architecture** — Strict layer separation enforced by deptrac
 
 ## Installation
@@ -34,112 +34,26 @@ composer require koh/semantic-delivery
 
 ```
 Classes/
-├── Domain/          # Channel models, schema value objects, contracts
-├── Application/     # Transformation services, distribution orchestration
-├── Infrastructure/  # Distribution adapters, schema generators, TCA helpers
-└── Presentation/    # Controllers, event listeners
+├── Domain/          # Jobs, channel content, feed and digest models, contracts
+├── Application/     # Distribution, feed and digest services
+├── Infrastructure/  # Distributors, transformers, Listmonk client, commands, persistence
+└── Presentation/    # Backend module, middlewares
 ```
 
 ### Database Tables
 
 | Table | Purpose |
 |-------|---------|
-| `tx_semanticdelivery_channel_content` | Channel-specific content variants |
-| `tx_semanticdelivery_distribution_job` | Distribution job queue |
-| `tx_semanticdelivery_schema_cache` | Cached Schema.org data |
-| `tx_semanticdelivery_oauth_token` | Encrypted platform OAuth tokens |
+| `tx_semanticdelivery_channel_content` | Channel renditions of a page, and the text a job posts, per platform |
+| `tx_semanticdelivery_distribution_job` | Distribution job queue and history |
 
 ### Page Fields
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `tx_semanticdelivery_schema_type` | Select | Schema.org type override (auto-detect by default, grouped by Article / WebPage / Other family — see [Schema.org Generation](#schemaorg-generation)) |
-| `tx_semanticdelivery_channels` | CheckBox | Delivery channels (Website, AI Agent, Voice, Social Media) |
+| `tx_semanticdelivery_channels` | CheckBox | Delivery channels (Website, AI Agent, Voice, Social Media). Stored only; nothing in this package reads it |
 | `tx_semanticdelivery_targets` | CheckBox | Distribution targets the page is handed to (see [Distribution Feed](#distribution-feed)) |
 | `tx_semanticdelivery_gbp_summary` | Text | Own text for the Google Business Profile post (max. 1,500 characters; empty = abstract, then description) |
-
-## Schema.org Generation
-
-Each frontend response is enriched with one or more `<script type="application/ld+json">` blocks. Generators are auto-discovered (`semantic_delivery.schema_generator` tag) and ordered by priority — every generator that returns `true` from `canHandle()` contributes one document.
-
-### Generator Priority Order
-
-| Priority | Generator | Output |
-|---|---|---|
-| 70 | `FaqSchemaGenerator` | `FAQPage` (CType `*faq*` or Q&A patterns) |
-| 60 | `ProductSchemaGenerator` / `PackagesGridProductSchemaGenerator` / `ServiceSchemaGenerator` | `Product`, `Service`, `Offer` |
-| 55 | `BreadcrumbListSchemaGenerator`, `OrganizationSchemaGenerator`, … | `BreadcrumbList`, `Organization` |
-| **50** | **`ArticleSchemaGenerator`** | **Article family** — see resolver |
-| **45** | **`WebPageSchemaGenerator`** | **WebPage family** — see resolver |
-| 30 | `ContentBlockSchemaMapper` | Site-settings-driven CType → schema mapping |
-| 10 | `AutoDetectSchemaGenerator` | Fuzzy fallback (only when resolver did not match) |
-
-### Article / WebPage Family Routing
-
-`Application/Service/SchemaTypeResolverService` is the **single source of truth** for picking a schema type from the Article- or WebPage-family. Both `ArticleSchemaGenerator` (priority 50) and `WebPageSchemaGenerator` (priority 45) delegate their `canHandle()` to the resolver, so a page emits **either** an Article-family **or** a WebPage-family document — never both.
-
-Resolution order (highest priority first):
-
-1. **Manual override** — `pages.tx_semanticdelivery_schema_type`. Article-/WebPage-family values are honoured directly. Other values (e.g. `Product`, `FAQPage`) cause the resolver to return `null` so the dedicated generator owns the page.
-
-2. **Slug heuristic — language-stable index/section patterns only:**
-
-   | Slug pattern | Schema Type |
-   |---|---|
-   | `/blog` (root) | `CollectionPage` |
-   | `/blog/<sub>` | `BlogPosting` |
-   | `/news`, `/press`, `/presse` (root) | `CollectionPage` |
-   | `/news/<sub>`, `/press/<sub>`, `/presse/<sub>` | `NewsArticle` |
-   | `/portfolio`, `/referenz*` (root) | `CollectionPage` |
-   | `/portfolio/<sub>`, `/referenz*/<sub>` | `ItemPage` |
-
-   Language-specific patterns (`/kontakt`, `/ueber-uns`, `/about`, `/contact`, `/team`, `/profil`) are **not** auto-detected — for these pages the editor sets the override in the backend (the dropdown shows a description per type).
-
-3. **Hero content block hint** — first matching CType wins:
-
-   | Hero CType | Family | Schema Type |
-   |---|---|---|
-   | `moselwal_bloghero` | article | `BlogPosting` |
-   | `moselwal_pagehero` | article | `Article` |
-   | `moselwal_herocard` | article | `Article` |
-   | `moselwal_teaser` | article | `NewsArticle` |
-   | `moselwal_hero` | webpage | `WebPage` |
-   | `moselwal_olehero` | webpage | `AboutPage` |
-   | `moselwal_nozzlehero` | webpage | `WebPage` |
-
-4. **Keywords heuristic** (`pages.keywords` substrings):
-
-   | Keyword contains | Schema Type |
-   |---|---|
-   | `tech`, `technical` | `TechArticle` |
-   | `paper`, `study`, `research` | `ScholarlyArticle` |
-   | `report` | `Report` |
-   | `social` | `SocialMediaPosting` |
-   | `blog` | `BlogPosting` |
-   | `news`, `press` | `NewsArticle` |
-   | `collection`, `index` | `CollectionPage` |
-
-5. **Default** — `Article` for standard pages (`doktype` 1 or 2 with content), otherwise `WebPage`.
-
-The resolver returns `null` (and the dedicated generator takes over) when the page contains FAQ / Service / Product / Podcast / PackagesGrid CTypes, or sits below `/leistungen`, `/impressum`, `/datenschutz`, `/karriere`, `/podcasts`.
-
-### Backend Override Dropdown
-
-The page property dropdown is grouped via `--div--` separators and every option carries a descriptive tooltip rendered by the TYPO3 backend:
-
-```
-Auto (detect via Slug / Hero-CB / Keywords)
-── Article family ──
-  Article, BlogPosting, NewsArticle, TechArticle,
-  ScholarlyArticle, Report, SocialMediaPosting
-── WebPage family ──
-  WebPage, AboutPage, ContactPage, CollectionPage,
-  ItemPage, ProfilePage, QAPage
-── Other ──
-  FAQPage, Product, HowTo, Organization, LocalBusiness
-```
-
-The descriptions guide editors on when to pick each type — important for language-specific pages (`/kontakt`, `/ueber-uns`, `/about` …) that the resolver does not auto-detect. Values outside the Article/WebPage families let the dedicated generator (FAQ, Product, Organization, …) own the page.
 
 ## Distribution
 
@@ -162,8 +76,6 @@ The descriptions guide editors on when to pick each type — important for langu
 | Dev.to | `DevToDistributor` | API Key | Markdown |
 
 Blog distributors include canonical URL attribution back to the original TYPO3 page.
-
-> **Note:** Medium has discontinued issuing new API integration tokens. The MediumDistributor has been removed.
 
 #### Proxy Services
 
@@ -189,11 +101,8 @@ Up to 3.2 the site set defined `social` and `blogging` settings subtrees under `
 # Dry run
 vendor/bin/typo3 semantic-delivery:detect-episodes --dry-run
 
-# Create distribution jobs
+# Create distribution jobs; the next process-jobs run posts them
 vendor/bin/typo3 semantic-delivery:detect-episodes
-
-# Auto-publish without review
-vendor/bin/typo3 semantic-delivery:detect-episodes --auto-publish
 ```
 
 > **Cache key v3.0.4+:** the episode detector reads from the `content_blocks_collection_rssfeed` cache with `'rssfeed_' . hash('sha256', $feedUrl)`. This must match the write key in `moselwal/content-blocks-collection`'s `PodcastFeedService::cacheIdentifierFor()` (previously md5 — the mismatch meant the detector found no episodes). Its own `podcast_hash_*` / `podcast_guids_*` keys still use md5, because the detector maintains both sides itself.
@@ -215,9 +124,13 @@ vendor/bin/typo3 semantic-delivery:process-jobs
 
 Available under **Content → Semantic Delivery** (admin access):
 
-- **Preview** — View transformed content per platform before publishing
-- **Queue** — Manage pending distribution jobs
+- **Preview** — The stored channel renditions of a page
+- **Queue** — The pending distribution jobs
 - **Log** — Review completed and failed distributions with external URLs
+
+### Requests to platforms
+
+Every request goes out without following redirects and with a time limit (`OutboundOptions`). Webhook targets must be https and resolve to public addresses only. Bluesky is `https://bsky.social`; another service host is refused, because the app password would go there. A post URL a platform returns is kept only when it is https.
 
 ### Adding a New Distributor
 
@@ -232,38 +145,13 @@ final class MastodonDistributor implements DistributorInterface
     public function getIdentifier(): string { return 'mastodon'; }
     public function distribute(ChannelContent $content, string $platform, array $options = []): DistributionResult
     {
-        // Call Mastodon API
+        // Call the Mastodon API, with OutboundOptions::with([...]) as request options
         return DistributionResult::success($statusId, $statusUrl);
     }
     public function getAvailablePlatforms(): array { return ['mastodon']; }
     public function testConnection(): bool { return true; }
 }
 ```
-
-### OAuth Token Service
-
-For platforms requiring OAuth 2.0 with token refresh:
-
-```php
-$oauthService->storeToken(
-    platform: 'linkedin',
-    siteIdentifier: 'example',
-    accessToken: $accessToken,
-    refreshToken: $refreshToken,
-    expiresAt: time() + 3600,
-    scope: 'w_organization_social',
-    accountId: '12345678',
-    accountName: 'Example Org',
-);
-
-$token = $oauthService->getToken('linkedin', 'example');
-
-if ($oauthService->isTokenExpired('linkedin', 'example')) {
-    // Refresh token flow
-}
-```
-
-Tokens are encrypted at rest using AES-256-CBC with the TYPO3 encryption key.
 
 ## Distribution Feed
 
@@ -432,9 +320,7 @@ The API token is not a setting. With `moselwal/secret-resolver` installed it is 
 | Setting | Type | Default | Description |
 |---------|------|---------|-------------|
 | `semanticDelivery.enabled` | bool | `true` | Master switch |
-| `semanticDelivery.schema.enabled` | bool | `true` | JSON-LD generation |
-| `semanticDelivery.schema.autoDetect` | bool | `true` | Auto-detect schema types |
-| `semanticDelivery.channels.socialMedia.enabled` | bool | `true` | Social media channel |
+| `semanticDelivery.contentSignal` | string | `''` | `Content-Signal` policy on Markdown answers, e.g. `search=yes, ai-input=yes, ai-train=no` |
 | `semanticDelivery.distributionFeed.enabled` | bool | `false` | Serve `<site base>/distribution-feed.json` |
 | `semanticDelivery.distributionFeed.targets.<key>.utmSource` / `.utmMedium` / `.utmCampaign` | string | per target | UTM values of the target's links; empty = default |
 
@@ -452,7 +338,6 @@ vendor/bin/php-cs-fixer fix      # Code style (PER-CS3x0)
 
 | Package | Type | Purpose |
 |---------|------|---------|
-| `koh/content-intelligence` | Optional | Content quality analysis |
 | `moselwal/secret-resolver` | Suggested | `%secret()%` syntax for credentials; resolves the Listmonk token of the newsletter digest |
 | `koh/dev` | Dev | Shared QA tooling |
 

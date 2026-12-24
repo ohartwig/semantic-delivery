@@ -12,7 +12,8 @@ use TYPO3\CMS\Core\Http\RequestFactory;
 
 final class BlueskyDistributor implements DistributorInterface
 {
-    private const DEFAULT_SERVICE = 'https://bsky.social';
+    /** The only host the app password is sent to. */
+    private const SERVICE = 'https://bsky.social';
 
     public function __construct(
         private readonly RequestFactory $requestFactory,
@@ -31,20 +32,23 @@ final class BlueskyDistributor implements DistributorInterface
     {
         $handle = (string) ($options['handle'] ?? '');
         $appPassword = (string) ($options['appPassword'] ?? '');
-        $service = (string) ($options['service'] ?? self::DEFAULT_SERVICE);
 
         if ('' === $handle || '' === $appPassword) {
             return DistributionResult::failure('Bluesky handle and appPassword are required');
         }
 
+        if (self::SERVICE !== ($options['service'] ?? self::SERVICE)) {
+            return DistributionResult::failure('Only ' . self::SERVICE . ' is supported as Bluesky service');
+        }
+
         try {
-            $session = $this->createSession($service, $handle, $appPassword);
+            $session = $this->createSession($handle, $appPassword);
             if (null === $session) {
                 return DistributionResult::failure('Bluesky authentication failed');
             }
 
             $record = $this->buildRecord($content, $session['did']);
-            $response = $this->createRecord($service, $session['accessJwt'], $session['did'], $record);
+            $response = $this->createRecord($session['accessJwt'], $session['did'], $record);
 
             if (null === $response) {
                 return DistributionResult::failure('Failed to create Bluesky post');
@@ -74,15 +78,15 @@ final class BlueskyDistributor implements DistributorInterface
     /**
      * @return array{did: string, accessJwt: string}|null
      */
-    private function createSession(string $service, string $handle, string $appPassword): ?array
+    private function createSession(string $handle, string $appPassword): ?array
     {
         $response = $this->requestFactory->request(
-            $service . '/xrpc/com.atproto.server.createSession',
+            self::SERVICE . '/xrpc/com.atproto.server.createSession',
             'POST',
-            [
+            OutboundOptions::with([
                 'headers' => ['Content-Type' => 'application/json'],
                 'body' => json_encode(['identifier' => $handle, 'password' => $appPassword]),
-            ],
+            ]),
         );
 
         $data = json_decode((string) $response->getBody(), true);
@@ -148,12 +152,12 @@ final class BlueskyDistributor implements DistributorInterface
      *
      * @return array<string, mixed>|null
      */
-    private function createRecord(string $service, string $accessJwt, string $did, array $record): ?array
+    private function createRecord(string $accessJwt, string $did, array $record): ?array
     {
         $response = $this->requestFactory->request(
-            $service . '/xrpc/com.atproto.repo.createRecord',
+            self::SERVICE . '/xrpc/com.atproto.repo.createRecord',
             'POST',
-            [
+            OutboundOptions::with([
                 'headers' => [
                     'Content-Type' => 'application/json',
                     'Authorization' => 'Bearer ' . $accessJwt,
@@ -163,7 +167,7 @@ final class BlueskyDistributor implements DistributorInterface
                     'collection' => 'app.bsky.feed.post',
                     'record' => $record,
                 ]),
-            ],
+            ]),
         );
 
         $data = json_decode((string) $response->getBody(), true);

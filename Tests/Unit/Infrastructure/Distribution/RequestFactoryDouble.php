@@ -27,6 +27,9 @@ trait RequestFactoryDouble
         $factory = $this->createStub(RequestFactory::class);
         $factory->method('request')->willReturnCallback(
             function (string $uri, string $method = 'GET', array $options = []) use (&$queue) {
+                // Holds for every distributor: no redirect, bounded waiting.
+                self::assertFalse($options['allow_redirects'] ?? null, $uri);
+                self::assertGreaterThan(0, $options['timeout'] ?? 0, $uri);
                 $this->requests[] = ['uri' => $uri, 'method' => $method, 'options' => $options];
                 $next = array_shift($queue);
                 if ($next instanceof \Throwable) {

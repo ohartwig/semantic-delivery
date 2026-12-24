@@ -21,9 +21,11 @@ return [
                 'typo3/cms-frontend/site',
             ],
         ],
-        'koh/semantic-delivery-markdown-negotiation' => [
-            'target' => Koh\SemanticDelivery\Presentation\Middleware\MarkdownNegotiationMiddleware::class,
+        // Outside koh/structured-content's Markdown answer, which it completes.
+        'koh/semantic-delivery-markdown-headers' => [
+            'target' => Koh\SemanticDelivery\Presentation\Middleware\MarkdownHeadersMiddleware::class,
             'before' => [
+                'koh/structured-content-markdown-negotiation',
                 'typo3/cms-frontend/content-length-headers',
             ],
             'after' => [

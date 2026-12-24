@@ -48,13 +48,13 @@ final class AyrshareDistributor implements DistributorInterface
         }
 
         try {
-            $response = $this->requestFactory->request(self::API_BASE . '/post', 'POST', [
+            $response = $this->requestFactory->request(self::API_BASE . '/post', 'POST', OutboundOptions::with([
                 'headers' => [
                     'Content-Type' => 'application/json',
                     'Authorization' => 'Bearer ' . $apiKey,
                 ],
                 'body' => json_encode($payload),
-            ]);
+            ]));
 
             $responseBody = json_decode((string) $response->getBody(), true);
             if (!is_array($responseBody)) {
