@@ -3,6 +3,25 @@
 This package continues `moselwal/semantic-delivery` (last release 3.1.9) as
 `koh/semantic-delivery` with a fresh history. Releases from 3.2.0 on are listed here.
 
+## [3.8.1](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/compare/v3.8.0...v3.8.1) (2026-12-24)
+
+### :bug: Fixes
+
+* stricter outbound requests, remove unused parts ([d7e93dd](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/commit/d7e93ddcb7bc314791c3e34c41453bae377ce57c))
+
+### :white_check_mark: Tests
+
+* cover sign-in detection, media type and what distributors send ([daaa69d](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/commit/daaa69d0439996fc6853fb68dabef08dd12f5b65))
+
+### :repeat: Continuous Integrations
+
+* make security scanning a gate on this Tier A repository (I-804) ([f530052](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/commit/f530052b2e7db591947245ee593d4df65fac2cd9))
+
+### :repeat: Chores
+
+* **deps:** update lefthook hook images ([6609033](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/commit/6609033d898622e71530bfa917cc618d888d421a))
+* **deps:** update dependency registry.ole-hartwig.eu/devops/images/franken-php/ci to v3.4.143-8.5 ([d0641c5](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/commit/d0641c5ad72cf79ec9c1c8606a6cd7ae00384c2c))
+
 ## [3.8.0](https://git.ole-hartwig.eu/ai-ready-platform/platform/semantic-delivery/compare/v3.7.0...v3.8.0) (2026-12-20)
 
 ### :sparkles: Features
