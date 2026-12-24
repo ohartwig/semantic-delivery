@@ -1,6 +1,6 @@
 {
     "name": "koh/semantic-delivery",
-    "description": "Multi-channel content delivery and distribution for TYPO3 — Markdown/AI-Agent/Voice channel negotiation, Distribution adapters for LinkedIn, X, Bluesky, Facebook, Instagram, Dev.to, Buffer, Ayrshare, n8n. Consumes Schema.org via koh/structured-content.",
+    "description": "Content distribution for TYPO3 — channel renditions of pages, distribution feed, newsletter digest drafts in Listmonk, and distributors for LinkedIn, X, Bluesky, Facebook, Instagram, Dev.to, Buffer, Ayrshare and n8n.",
     "type": "typo3-cms-extension",
     "license": "MIT",
     "homepage": "https://ole-hartwig.eu/open-source/semantic-delivery",

@@ -40,13 +40,13 @@ final class TwitterXDistributor implements DistributorInterface
             $response = $this->requestFactory->request(
                 self::API_BASE . '/tweets',
                 'POST',
-                [
+                OutboundOptions::with([
                     'headers' => [
                         'Content-Type' => 'application/json',
                         'Authorization' => 'Bearer ' . $bearerToken,
                     ],
                     'body' => json_encode($payload),
-                ],
+                ]),
             );
 
             $data = json_decode((string) $response->getBody(), true);

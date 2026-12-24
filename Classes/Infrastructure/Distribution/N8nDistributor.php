@@ -47,10 +47,10 @@ final class N8nDistributor implements DistributorInterface
         ];
 
         try {
-            $response = $this->requestFactory->request($webhookUrl, 'POST', [
+            $response = $this->requestFactory->request($webhookUrl, 'POST', OutboundOptions::with([
                 'headers' => ['Content-Type' => 'application/json'],
                 'body' => json_encode($payload),
-            ]);
+            ]));
 
             $statusCode = $response->getStatusCode();
             if ($statusCode >= 200 && $statusCode < 300) {

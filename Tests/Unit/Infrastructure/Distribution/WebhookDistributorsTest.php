@@ -127,6 +127,18 @@ final class WebhookDistributorsTest extends TestCase
     }
 
     #[Test]
+    public function webhookDoesNotFollowARedirect(): void
+    {
+        $d = new WebhookDistributor($this->factoryReplaying([$this->reply(302, '', ['Location' => 'http://127.0.0.1/'])]), new NullLogger());
+
+        $result = $d->distribute($this->content(), 'generic', ['url' => 'https://1.1.1.1/hook']);
+
+        self::assertFalse($result->success);
+        self::assertSame('Webhook returned HTTP 302', $result->error);
+        self::assertCount(1, $this->requests);
+    }
+
+    #[Test]
     public function webhookMapsFailures(): void
     {
         $opts = ['url' => 'https://8.8.8.8/hook'];
@@ -166,6 +178,7 @@ final class WebhookDistributorsTest extends TestCase
         $payload = $this->sentJson();
         self::assertSame('semantic-delivery', $payload['source']);
         self::assertSame(5, $payload['pageUid']);
+        self::assertSame('application/json', $this->requests[0]['options']['headers']['Content-Type']);
     }
 
     #[Test]

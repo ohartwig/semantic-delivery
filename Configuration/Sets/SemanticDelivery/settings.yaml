@@ -1,6 +1,5 @@
 semanticDelivery:
   enabled: true
-  apiBasePath: '/_semantic-delivery/api'
   channels:
     website:
       enabled: true

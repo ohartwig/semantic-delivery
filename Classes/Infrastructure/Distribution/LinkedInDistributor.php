@@ -64,7 +64,7 @@ final class LinkedInDistributor implements DistributorInterface
             $response = $this->requestFactory->request(
                 self::API_BASE . '/ugcPosts',
                 'POST',
-                [
+                OutboundOptions::with([
                     'headers' => [
                         'Content-Type' => 'application/json',
                         'Authorization' => 'Bearer ' . $accessToken,
@@ -72,7 +72,7 @@ final class LinkedInDistributor implements DistributorInterface
                         'LinkedIn-Version' => '202405',
                     ],
                     'body' => json_encode($payload, JSON_THROW_ON_ERROR),
-                ],
+                ]),
             );
 
             $statusCode = $response->getStatusCode();

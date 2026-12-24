@@ -71,13 +71,13 @@ final class InstagramDistributor implements DistributorInterface
         $response = $this->requestFactory->request(
             self::GRAPH_API_BASE . '/' . self::GRAPH_API_VERSION . '/' . $igUserId . '/media',
             'POST',
-            [
+            OutboundOptions::with([
                 'form_params' => [
                     'image_url' => $imageUrl,
                     'caption' => $caption,
                     'access_token' => $token,
                 ],
-            ],
+            ]),
         );
 
         $data = json_decode((string) $response->getBody(), true);
@@ -99,12 +99,12 @@ final class InstagramDistributor implements DistributorInterface
         $response = $this->requestFactory->request(
             self::GRAPH_API_BASE . '/' . self::GRAPH_API_VERSION . '/' . $igUserId . '/media_publish',
             'POST',
-            [
+            OutboundOptions::with([
                 'form_params' => [
                     'creation_id' => $containerId,
                     'access_token' => $token,
                 ],
-            ],
+            ]),
         );
 
         $data = json_decode((string) $response->getBody(), true);

@@ -52,13 +52,13 @@ final class BufferDistributor implements DistributorInterface
             $response = $this->requestFactory->request(
                 self::API_BASE . '/updates/create.json',
                 'POST',
-                [
+                OutboundOptions::with([
                     'headers' => [
                         'Content-Type' => 'application/x-www-form-urlencoded',
                         'Authorization' => 'Bearer ' . $accessToken,
                     ],
                     'body' => http_build_query($payload),
-                ],
+                ]),
             );
 
             $responseBody = json_decode((string) $response->getBody(), true);

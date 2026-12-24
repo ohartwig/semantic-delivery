@@ -77,6 +77,16 @@ final class ModelTest extends TestCase
     }
 
     #[Test]
+    public function onlyHttpsUrlsAreKept(): void
+    {
+        foreach (['javascript:alert(1)', 'data:text/html,x', 'http://e.x/1', '//e.x/1', "https://\n", 'https:///x'] as $url) {
+            self::assertSame('', DistributionResult::success('id', $url)->externalUrl, $url);
+        }
+        self::assertSame('https://e.x/1', DistributionResult::success('id', 'https://e.x/1')->externalUrl);
+        self::assertSame('HTTPS://e.x/1', DistributionResult::success('id', 'HTTPS://e.x/1')->externalUrl);
+    }
+
+    #[Test]
     public function newJobIsPending(): void
     {
         $job = new DistributionJob(5, 'webhook', 'generic');

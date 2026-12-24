@@ -50,8 +50,7 @@ final class WebhookUrlValidator
         // gethostbyname() returns. A single private record in a round-robin
         // pool defeats the gate; checking every record also reduces (but
         // does not eliminate) the DNS-rebinding TOCTOU window — callers
-        // should additionally pin to the validated IP via CURLOPT_RESOLVE
-        // and disable Guzzle redirect-following or re-validate on redirect.
+        // must not follow redirects either (OutboundOptions).
         $ipv4List = gethostbynamel($host);
         if (false === $ipv4List || [] === $ipv4List) {
             // Unresolvable host — refuse rather than allow the request and
@@ -83,6 +82,6 @@ final class WebhookUrlValidator
             $ip = substr($ip, 7);
         }
 
-        return false === filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE);
+        return false === filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_GLOBAL_RANGE);
     }
 }

@@ -70,10 +70,10 @@ final class WebhookDistributor implements DistributorInterface
         }
 
         try {
-            $response = $this->requestFactory->request($url, 'POST', [
+            $response = $this->requestFactory->request($url, 'POST', OutboundOptions::with([
                 'headers' => $headers,
                 'body' => json_encode($payload),
-            ]);
+            ]));
 
             $statusCode = $response->getStatusCode();
             if ($statusCode >= 200 && $statusCode < 300) {

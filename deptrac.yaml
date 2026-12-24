@@ -48,14 +48,3 @@ parameters:
       - Framework
     Framework: []
     ContentIntelligence: []
-
-  # Pre-existing violations from the qossmic/deptrac → deptrac/deptrac v3
-  # migration. OAuthTokenService sits in Application but touches the
-  # ConnectionPool + DBAL types directly — proper fix is a repository
-  # port in Infrastructure. Tracked as separate refactor; new violations
-  # on top still fail the build.
-  skip_violations:
-    Koh\SemanticDelivery\Application\Service\OAuthTokenService:
-      - Doctrine\DBAL\ParameterType
-      - TYPO3\CMS\Core\Database\ConnectionPool
-      - TYPO3\CMS\Core\Database\Query\Restriction\DeletedRestriction

@@ -145,6 +145,7 @@ final class BearerApiDistributorsTest extends TestCase
         self::assertSame('https://l', $result->externalUrl);
         self::assertSame(['content' => 'Hello', 'platform' => 'twitter', 'metadata' => ['k' => 'v']], $this->sentJson());
         self::assertSame('https://api.late.dev/v1/posts', $this->requests[0]['uri']);
+        self::assertSame(['Content-Type' => 'application/json', 'Authorization' => 'Bearer K'], $this->requests[0]['options']['headers']);
     }
 
     #[Test]
@@ -186,6 +187,8 @@ final class BearerApiDistributorsTest extends TestCase
         self::assertSame('https://x.com/ole/status/99', $result->externalUrl);
         self::assertSame(['text' => 'Hello'], $this->sentJson());
         self::assertSame('https://api.x.com/2/tweets', $this->requests[0]['uri']);
+        self::assertSame('Bearer B', $this->requests[0]['options']['headers']['Authorization']);
+        self::assertSame('application/json', $this->requests[0]['options']['headers']['Content-Type']);
     }
 
     #[Test]
