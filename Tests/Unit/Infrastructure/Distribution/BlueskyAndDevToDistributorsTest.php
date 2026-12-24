@@ -49,6 +49,8 @@ final class BlueskyAndDevToDistributorsTest extends TestCase
         self::assertSame('https://bsky.app/profile/ole.bsky.social/post/3kxyz', $result->externalUrl);
         self::assertSame('https://bsky.social/xrpc/com.atproto.server.createSession', $this->requests[0]['uri']);
         self::assertSame(['identifier' => 'ole.bsky.social', 'password' => 'pw'], $this->sentJson(0));
+        self::assertSame('application/json', $this->requests[0]['options']['headers']['Content-Type']);
+        self::assertSame('https://bsky.social/xrpc/com.atproto.repo.createRecord', $this->requests[1]['uri']);
         self::assertSame('Bearer jwt', $this->requests[1]['options']['headers']['Authorization']);
         $body = $this->sentJson(1);
         self::assertSame('did:plc:abc', $body['repo']);
@@ -84,6 +86,7 @@ final class BlueskyAndDevToDistributorsTest extends TestCase
             $result = $d->distribute(new ChannelContent('c', 'x'), 'bluesky', ['handle' => 'h', 'appPassword' => 'p', 'service' => $service]);
 
             self::assertFalse($result->success);
+            self::assertSame('Only https://bsky.social is supported as Bluesky service', $result->error);
         }
         self::assertSame([], $this->requests);
     }

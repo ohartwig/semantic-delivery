@@ -17,6 +17,7 @@ use TYPO3\CMS\Core\Context\Context;
 use TYPO3\CMS\Core\Context\UserAspect;
 use TYPO3\CMS\Core\Routing\PageArguments;
 use TYPO3\CMS\Core\Site\Entity\Site;
+use TYPO3\CMS\Frontend\Authentication\FrontendUserAuthentication;
 use TYPO3\CMS\Frontend\Page\PageInformation;
 
 final class MiddlewaresTest extends TestCase
@@ -43,10 +44,12 @@ final class MiddlewaresTest extends TestCase
     /**
      * @param list<int> $groupIds
      */
-    private static function answer(ServerRequestInterface $request, ResponseInterface $response, array $groupIds = []): ResponseInterface
+    private static function answer(ServerRequestInterface $request, ResponseInterface $response, array $groupIds = [], int $userId = 0): ResponseInterface
     {
+        $user = new FrontendUserAuthentication();
+        $user->user = ['uid' => $userId];
         $context = new Context();
-        $context->setAspect('frontend.user', new UserAspect(null, $groupIds));
+        $context->setAspect('frontend.user', new UserAspect($user, $groupIds));
 
         return (new MarkdownHeadersMiddleware($context))->process($request, new readonly class ($response) implements RequestHandlerInterface {
             public function __construct(private ResponseInterface $response) {}
@@ -133,6 +136,39 @@ final class MiddlewaresTest extends TestCase
         $response = self::answer(self::request(), self::markdown(), [0, -2, 5]);
 
         self::assertSame('private, no-store, max-age=0', $response->getHeaderLine('Cache-Control'));
+    }
+
+    #[Test]
+    public function aSignedInUserWithoutGroupsCountsAsSignedIn(): void
+    {
+        $response = self::answer(self::request(), self::markdown(), [], 7);
+
+        self::assertSame('private, no-store, max-age=0', $response->getHeaderLine('Cache-Control'));
+    }
+
+    #[Test]
+    public function thePseudoGroupsOfAnonymousVisitorsKeepMarkdownCacheable(): void
+    {
+        $response = self::answer(self::request(), self::markdown(), [0, -1]);
+
+        self::assertSame('public, max-age=3600', $response->getHeaderLine('Cache-Control'));
+    }
+
+    #[Test]
+    public function theMediaTypeIsReadWhateverItsCaseAndSpacing(): void
+    {
+        $response = self::answer(self::request(), new Response(200, ['Content-Type' => 'Text/HTML ; charset=utf-8']));
+
+        self::assertTrue($response->hasHeader('Link'));
+    }
+
+    #[Test]
+    public function aSiteThatNeverSwitchedItOnStaysUnchanged(): void
+    {
+        $html = self::html();
+        $site = new Site('blog', 1, ['base' => 'https://blog.example/']);
+
+        self::assertSame($html, self::answer(self::request()->withAttribute('site', $site), $html));
     }
 
     #[Test]

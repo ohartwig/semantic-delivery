@@ -83,6 +83,7 @@ final class ModelTest extends TestCase
             self::assertSame('', DistributionResult::success('id', $url)->externalUrl, $url);
         }
         self::assertSame('https://e.x/1', DistributionResult::success('id', 'https://e.x/1')->externalUrl);
+        self::assertSame('HTTPS://e.x/1', DistributionResult::success('id', 'HTTPS://e.x/1')->externalUrl);
     }
 
     #[Test]

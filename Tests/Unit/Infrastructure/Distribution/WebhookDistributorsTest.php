@@ -178,6 +178,7 @@ final class WebhookDistributorsTest extends TestCase
         $payload = $this->sentJson();
         self::assertSame('semantic-delivery', $payload['source']);
         self::assertSame(5, $payload['pageUid']);
+        self::assertSame('application/json', $this->requests[0]['options']['headers']['Content-Type']);
     }
 
     #[Test]
